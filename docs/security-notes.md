@@ -130,12 +130,41 @@ statement.
   server-only setting, never `NEXT_PUBLIC_`.
 - **Every page is sent with security headers**: `X-Frame-Options: DENY`
   (no embedding, against clickjacking), `X-Content-Type-Options: nosniff`, a
-  strict `Referrer-Policy` (`no-referrer` on the invitation page) and a
+  strict `Referrer-Policy` (`no-referrer` on the invitation and password
+  reset pages) and a
   `Permissions-Policy` turning off camera, microphone and location.
   `X-Powered-By` is not sent.
 - **After login, only addresses on this site are followed.** `?next=` must
   be a path on this site, so the login page cannot send people elsewhere.
-- **Invitation tokens stay out of addresses.** The page removes `#token=...`
+- **A new account must prove it owns the invited email.** Holding the
+  invitation link is not enough: links are passed on by hand, and without
+  this anyone who saw one (including another school's administrator who
+  invited the same address) could create the account for someone else's
+  email and lock them out of every school. The invitee asks for a six-digit
+  code sent to the invited address and types it in. Codes last 15 minutes,
+  5 wrong tries cancel a code, an invitation sends at most 5 codes and one a
+  minute, and codes are stored only as an HMAC keyed with `SECRET_KEY` (a
+  plain hash of six digits could be reversed by trying them all). Wrong
+  tries are audited; codes never reach logs or responses. An existing
+  account proves itself by logging in, as before. `users.email_verified_at`
+  records when the address was proved.
+- **Forgotten passwords are reset by email.** Asking always gets the same
+  answer, whether or not the address has an account, and the email is sent
+  in the background so timing does not reveal it either. Requests are
+  limited to 3 per address and 20 per IP an hour, counted for every address
+  alike. The link carries a random 256-bit token after `#` (never in request
+  logs), stored only as a SHA-256 hash, and works once for 30 minutes; only
+  the newest link works. Choosing the new password signs the account out on
+  every device and marks the address as verified, so a real owner can take
+  back an account whose password someone else knew.
+- **Email is plain text, sent only over TLS.** `EMAIL_BACKEND=smtp`
+  requires STARTTLS or implicit TLS and refuses to start with incomplete
+  settings. The development and test backends (`console`, `outbox`,
+  `memory`) write codes where others could read them, so production refuses
+  them. Without email settings, production sends nothing and the features
+  that need email answer `503`. Logs record the type of a mail failure only,
+  never the address or the message.
+- **Invitation and reset tokens stay out of addresses.** The page removes `#token=...`
   from the address bar as soon as it loads and keeps the token only in that
   tab's session storage until it is used. It is sent to the API only in a
   JSON body.
@@ -256,11 +285,34 @@ one of those is approved.
 
 ### Invitation links are shared by hand
 
-There is no email delivery yet: the inviter copies the link and sends it,
-for example by WhatsApp or SMS. Anyone who obtains the link before the
-invitee can accept it and create the account. Single use, 7-day expiry,
-revocation and the audit trail limit the damage; email delivery can be
-added once a provider is chosen.
+The inviter still copies the link and sends it, for example by WhatsApp or
+SMS. Since email verification, someone who obtains the link cannot create
+the account without the code sent to the invited address, but can see which
+school and role it is for (the preview). Single use, 7-day expiry,
+revocation and the audit trail limit the rest.
+
+### Accounts created before email verification
+
+Accounts made before verification existed (and by the
+`create-platform-admin` command) have `email_verified_at` empty: nobody has
+proved they own that address. If one of them was created by someone else
+for a real person's email, the real person can take it back with a password
+reset, which signs out every session and marks the address as verified.
+Their memberships stay as they were and should be reviewed by the school.
+
+### Email is sent by the request
+
+Verification codes are sent while the person waits (a few seconds at most,
+`EMAIL_TIMEOUT_SECONDS`), so a failure can be shown. Reset emails are sent
+in a background thread so timing does not reveal whether an account exists;
+a gunicorn worker that restarts at that moment could drop one, and the
+person simply asks again. A queue can replace this if volumes grow.
+
+### Password reset requests for unknown addresses do less work
+
+An address with an account writes a reset link and an audit event; an
+unknown one does not. The difference is a few database writes, far smaller
+than network noise, and the mail itself is sent in the background.
 
 ### Unknown invitation tokens are logged, not audited
 

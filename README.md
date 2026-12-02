@@ -14,7 +14,7 @@ isolation and security as first priorities.
 
 | Area | What works |
 |------|------------|
-| **Schools and people** | Multiple schools with strict data isolation; roles for school admins, principals, teachers, finance officers, registrars, guardians and students; invitation links to join a school |
+| **Schools and people** | Multiple schools with strict data isolation; roles for school admins, principals, teachers, finance officers, registrars, guardians and students; invitation links to join a school, with the invited email confirmed by a code; password reset by email |
 | **School year** | Academic years and terms; classes by grade and stream; subjects per class; class and subject teachers |
 | **Students** | Student records, class enrolment and guardians |
 | **Attendance** | Daily class registers (present, absent with a reason, late), editable for a week, with term summaries per class |
