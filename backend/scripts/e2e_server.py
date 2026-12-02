@@ -11,7 +11,10 @@ It is not for development use. It:
    the attendance tests, which need a school year around today,
 4. serves the API on 127.0.0.1:5001, accepting requests only from the
    frontend that Playwright starts on 127.0.0.1:3100 (which adds the shared
-   proxy secret below, as on the real hosts).
+   proxy secret below, as on the real hosts),
+5. saves every email (verification codes, reset links) as a JSON file in
+   backend/.e2e-outbox instead of sending it, emptied at start, where the
+   browser tests read them (frontend/e2e/helpers.ts).
 
 The backend tests (pytest) also use the test database and empty it before
 they start, so do not run both at the same time.
@@ -19,6 +22,7 @@ they start, so do not run both at the same time.
 
 import logging
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -52,6 +56,8 @@ ATTENDANCE_ADMIN_EMAIL = "e2e.attendance.admin@example.com"
 ATTENDANCE_TEACHER_EMAIL = "e2e.attendance.teacher@example.com"
 FINANCE_EMAIL = "e2e.finance@example.com"  # School C's finance officer (E1).
 PASSWORD = "e2e only password"  # noqa: S105
+# Keep in sync with OUTBOX_DIR in frontend/e2e/helpers.ts.
+OUTBOX_DIR = BACKEND_DIR / ".e2e-outbox"
 
 
 def load_test_settings() -> None:
@@ -117,9 +123,15 @@ def reset_and_seed(app) -> None:
 
 def main() -> None:
     load_test_settings()
+    shutil.rmtree(OUTBOX_DIR, ignore_errors=True)
     app = create_app(
         "testing",
-        overrides={"FRONTEND_ORIGIN": FRONTEND_ORIGIN, "PROXY_SHARED_SECRET": PROXY_SECRET},
+        overrides={
+            "FRONTEND_ORIGIN": FRONTEND_ORIGIN,
+            "PROXY_SHARED_SECRET": PROXY_SECRET,
+            "EMAIL_BACKEND": "outbox",
+            "EMAIL_OUTBOX_DIR": str(OUTBOX_DIR),
+        },
     )
     reset_and_seed(app)
     print(f"E2E API ready on http://{HOST}:{PORT} (test database, fake data)", flush=True)

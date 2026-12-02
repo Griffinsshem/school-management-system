@@ -46,10 +46,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      // Invitation links carry a token after "#". Never send this page's
-      // address to other sites. (Later entries override earlier ones.)
+      // Invitation and password reset links carry a token after "#". Never
+      // send these pages' addresses to other sites. (Later entries override
+      // earlier ones.)
       {
         source: "/invitations/accept",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
+        source: "/reset-password",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];

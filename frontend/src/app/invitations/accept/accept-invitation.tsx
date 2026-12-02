@@ -7,12 +7,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   Card,
   ErrorMessage,
+  Notice,
   buttonClass,
   inputClass,
   labelClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type Me, type School } from "@/lib/api";
+import { api, withReference, type ApiErrorBody, type Me, type School } from "@/lib/api";
+import { forgetFragmentToken, readFragmentToken } from "@/lib/fragment-token";
 import { roleLabel } from "@/lib/labels";
 
 type Invitation = {
@@ -29,47 +31,28 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ready"; token: string; invitation: Invitation; me: Me | null };
 
-// The link looks like /invitations/accept#token=... The part after "#" never
-// leaves the browser, so the token is not written to any server's logs. The
-// page keeps it in this tab's session storage (so a reload or a detour via the
-// login page still works) and removes it from the address bar at once.
+// The link looks like /invitations/accept#token=... (see lib/fragment-token).
 const STORAGE_KEY = "sms.invitation_token";
 
-// Fallback for when session storage is unavailable (for example some private
-// windows): the token then survives only until the page is reloaded.
-let tokenInMemory: string | null = null;
-
 function readToken(): string | null {
-  const fromLink = new URLSearchParams(window.location.hash.slice(1)).get("token");
-  if (fromLink) {
-    window.history.replaceState(null, "", window.location.pathname);
-    tokenInMemory = fromLink;
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, fromLink);
-    } catch {
-      // Kept in memory only.
-    }
-    return fromLink;
-  }
-  try {
-    return window.sessionStorage.getItem(STORAGE_KEY) ?? tokenInMemory;
-  } catch {
-    return tokenInMemory;
-  }
+  return readFragmentToken(STORAGE_KEY);
 }
 
 function forgetToken() {
-  tokenInMemory = null;
-  try {
-    window.sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing to remove.
-  }
+  forgetFragmentToken(STORAGE_KEY);
 }
 
 const NOT_VALID = 404;
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 128;
+const CODE_PATTERN = /^[0-9]{6}$/;
+// Answers that mean "fix this and try again" (a wrong code, a code sent a
+// moment ago): shown without the support reference that real errors carry.
+const EXPECTED_STATUSES = [409, 422, 429];
+
+function messageFor(status: number, error: ApiErrorBody): string {
+  return EXPECTED_STATUSES.includes(status) ? error.message : withReference(error);
+}
 
 async function loadState(): Promise<State> {
   const token = readToken();
@@ -256,12 +239,48 @@ function CreateAccount({ token, email }: { token: string; email: string }) {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // The account is created only with a code sent to the invited address, so
+  // whoever holds this link must also receive that person's email.
+  async function sendCode() {
+    setError(null);
+    setSending(true);
+    const result = await api<{ expires_at: string }>("/invitations/verification-code", {
+      method: "POST",
+      body: { token },
+    });
+    setSending(false);
+    if (result.ok) {
+      const until = new Date(result.data.expires_at).toLocaleTimeString(undefined, {
+        timeStyle: "short",
+      });
+      setCode("");
+      setCodeSent(`We have sent a 6-digit code to ${email}. It works until ${until}.`);
+      return;
+    }
+    if (result.status === NOT_VALID) {
+      forgetToken();
+    }
+    setError(messageFor(result.status, result.error));
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    const typedCode = code.replace(/\s/g, "");
+    if (!codeSent) {
+      setError("First press \u201cEmail me a code\u201d and check your email.");
+      return;
+    }
+    if (!CODE_PATTERN.test(typedCode)) {
+      setError("Enter the 6-digit code from the email.");
+      return;
+    }
     if (!fullName.trim()) {
       setError("Enter your full name.");
       return;
@@ -277,7 +296,7 @@ function CreateAccount({ token, email }: { token: string; email: string }) {
     setPending(true);
     const result = await api("/invitations/accept", {
       method: "POST",
-      body: { token, full_name: fullName, password },
+      body: { token, full_name: fullName, password, verification_code: typedCode },
     });
     if (result.ok) {
       forgetToken();
@@ -292,7 +311,9 @@ function CreateAccount({ token, email }: { token: string; email: string }) {
       forgetToken();
     }
     const fieldMessages = result.error.details?.map((detail) => detail.message) ?? [];
-    setError(fieldMessages.length > 0 ? fieldMessages.join(" ") : withReference(result.error));
+    setError(
+      fieldMessages.length > 0 ? fieldMessages.join(" ") : messageFor(result.status, result.error),
+    );
   }
 
   return (
@@ -305,6 +326,39 @@ function CreateAccount({ token, email }: { token: string; email: string }) {
         {/* Read-only, but lets password managers save the new password for this email. */}
         <input id="email" type="email" autoComplete="username" readOnly value={email} className={inputClass} />
       </div>
+      <fieldset className="mb-6 rounded-md border border-rule p-4">
+        <legend className="px-1 font-semibold">Confirm your email address</legend>
+        <p className="mb-3 text-sm text-muted">
+          We email a code to this address to check that it is yours.
+        </p>
+        {codeSent ? <Notice>{codeSent}</Notice> : null}
+        <button
+          type="button"
+          className={`${secondaryButtonClass} mb-3 w-full`}
+          onClick={sendCode}
+          disabled={sending}
+        >
+          {sending ? "Sending..." : codeSent ? "Send a new code" : "Email me a code"}
+        </button>
+        {codeSent ? (
+          <div>
+            <label htmlFor="verification-code" className={labelClass}>
+              Code from the email
+            </label>
+            <input
+              id="verification-code"
+              name="verification_code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={7}
+              className={inputClass}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </div>
+        ) : null}
+      </fieldset>
       <div className="mb-4">
         <label htmlFor="full-name" className={labelClass}>
           Full name

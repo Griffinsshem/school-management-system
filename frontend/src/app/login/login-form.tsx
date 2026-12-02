@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -81,6 +82,12 @@ export function LoginForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        {/* After the field, so Tab still goes from email straight to password. */}
+        <p className="mt-2 text-sm">
+          <Link href="/forgot-password" className="font-medium text-link underline underline-offset-4">
+            Forgot your password?
+          </Link>
+        </p>
       </div>
       <button type="submit" className={buttonClass} disabled={pending}>
         {pending ? "Logging in..." : "Log in"}

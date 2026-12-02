@@ -154,6 +154,8 @@ test("pages are sent with security headers", async ({ request }) => {
   expect(headers["x-powered-by"]).toBeUndefined();
   const invitation = await request.get("/invitations/accept");
   expect(invitation.headers()["referrer-policy"]).toBe("no-referrer");
+  const reset = await request.get("/reset-password");
+  expect(reset.headers()["referrer-policy"]).toBe("no-referrer");
 });
 
 test(`the school list shows ${SCHOOL_A} and ${SCHOOL_B}`, async ({ page }) => {
