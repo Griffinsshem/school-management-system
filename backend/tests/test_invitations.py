@@ -1,11 +1,12 @@
 import hashlib
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
 
-from app import create_app
+from app import create_app, mailer
 from app.extensions import db
 from app.models import AuditEvent, Invitation, Membership, School, User
 from app.school_context import set_database_school
@@ -15,6 +16,7 @@ NEW_PASSWORD = "a brand new password"
 INVITATIONS = "/api/v1/school/invitations"
 PREVIEW = "/api/v1/invitations/preview"
 ACCEPT = "/api/v1/invitations/accept"
+CODE = "/api/v1/invitations/verification-code"
 
 
 def _client_for(app, email):
@@ -28,6 +30,21 @@ def _token(response) -> str:
     url = response.get_json()["accept_url"]
     assert url.startswith("http://localhost:3000/invitations/accept#token=")
     return url.split("#token=", 1)[1]
+
+
+def _code(app, client, token) -> str:
+    """Ask for a verification code and read it from the email that was sent."""
+    sent = client.post(CODE, json={"token": token})
+    assert sent.status_code == 202, sent.get_json()
+    return re.search(r"\b(\d{6})\b", mailer.outbox(app)[-1].body).group(1)
+
+
+def _new_account(app, token, client=None, **fields):
+    """Accept as a new person: ask for a code, then create the account."""
+    client = client or app.test_client()
+    code = _code(app, client, token)
+    body = {"token": token, "full_name": "New Teacher", "password": NEW_PASSWORD}
+    return client.post(ACCEPT, json=body | {"verification_code": code} | fields)
 
 
 def _events(app, action):
@@ -200,10 +217,7 @@ def test_another_schools_invitation_cannot_be_revoked(db_app, school, admin):
 
 def test_an_accepted_invitation_cannot_be_revoked(db_app, school, admin):
     response = _invite(admin)
-    db_app.test_client().post(
-        ACCEPT,
-        json={"token": _token(response), "full_name": "New Teacher", "password": NEW_PASSWORD},
-    )
+    assert _new_account(db_app, _token(response)).status_code == 201
 
     revoked = admin.post(f"{INVITATIONS}/{response.get_json()['invitation']['id']}/revoke")
 
@@ -289,9 +303,7 @@ def test_every_unusable_link_gets_the_same_answer(db_app, school, admin, how):
     if how == "unknown":
         token = "made-up-token"
     elif how == "used":
-        db_app.test_client().post(
-            ACCEPT, json={"token": token, "full_name": "New Teacher", "password": NEW_PASSWORD}
-        )
+        assert _new_account(db_app, token).status_code == 201
     else:
         _make_unusable(db_app, school[0], token, how)
     client = db_app.test_client()
@@ -326,9 +338,7 @@ def test_accepting_creates_the_account_and_signs_in(db_app, school, admin):
     token = _token(_invite(admin))
     client = db_app.test_client()
 
-    response = client.post(
-        ACCEPT, json={"token": token, "full_name": " New Teacher ", "password": NEW_PASSWORD}
-    )
+    response = _new_account(db_app, token, client, full_name=" New Teacher ")
 
     assert response.status_code == 201
     body = response.get_json()
@@ -353,7 +363,13 @@ def test_a_new_account_needs_a_name_and_password(db_app, school, admin):
 
     missing = client.post(ACCEPT, json={"token": token})
     weak = client.post(
-        ACCEPT, json={"token": token, "full_name": "New Teacher", "password": "short"}
+        ACCEPT,
+        json={
+            "token": token,
+            "full_name": "New Teacher",
+            "password": "short",
+            "verification_code": _code(db_app, client, token),
+        },
     )
 
     assert missing.status_code == 422
@@ -368,10 +384,14 @@ def test_a_new_account_needs_a_name_and_password(db_app, school, admin):
 
 def test_a_link_works_only_once(db_app, school, admin):
     token = _token(_invite(admin))
+    client = db_app.test_client()
+    code = _code(db_app, client, token)
     body = {"token": token, "full_name": "New Teacher", "password": NEW_PASSWORD}
 
-    first = db_app.test_client().post(ACCEPT, json=body)
-    second = db_app.test_client().post(ACCEPT, json=body | {"full_name": "Someone Else"})
+    first = client.post(ACCEPT, json=body | {"verification_code": code})
+    second = db_app.test_client().post(
+        ACCEPT, json=body | {"full_name": "Someone Else", "verification_code": code}
+    )
 
     assert first.status_code == 201
     assert second.status_code == 404
@@ -438,9 +458,7 @@ def test_invitation_logs_hold_no_emails_or_tokens(migrated_database, school, cap
     capsys.readouterr()
 
     token = _token(_invite(admin_client))
-    app.test_client().post(
-        ACCEPT, json={"token": token, "full_name": "New Teacher", "password": NEW_PASSWORD}
-    )
+    assert _new_account(app, token).status_code == 201
     output = capsys.readouterr().out
 
     assert "Invitation created: invitation_id=" in output

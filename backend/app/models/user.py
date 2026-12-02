@@ -12,8 +12,8 @@ from app.extensions import db
 MAX_EMAIL_LENGTH = 254
 MAX_NAME_LENGTH = 200
 
-# A deliberately simple shape check. Real proof of ownership comes from the
-# invitation link sent to the address (feature B5).
+# A deliberately simple shape check. Real proof of ownership comes from a
+# code or link sent to the address (see `email_verified_at`).
 _EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
@@ -51,6 +51,10 @@ class User(db.Model):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the person proved they receive mail at `email` (a code when the
+    # account was created, or a password reset link). None for accounts made
+    # before verification existed, or by the terminal command.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     def __repr__(self) -> str:
         # The ID only: emails and names are personal data and must not end up in logs.

@@ -2,9 +2,11 @@
 
 - /school/invitations: a school's administrators invite, list and revoke
   (the school comes from the session, as everywhere else).
-- /invitations/preview and /invitations/accept: used by the invitee, who
-  may have no account and no school yet. The token is always sent in the
-  JSON body, never in the URL.
+- /invitations/preview, /invitations/verification-code and
+  /invitations/accept: used by the invitee, who may have no account and no
+  school yet. The token is always sent in the JSON body, never in the URL.
+  A new account needs the code that verification-code emails to the
+  invited address (see app.invitations).
 """
 
 import uuid
@@ -88,10 +90,19 @@ def preview_invitation():
     )
 
 
+@invitations_bp.post("/verification-code")
+def send_verification_code():
+    data = parse_json_body(TokenRequest)
+    expires_at = service.send_verification_code(data.token)
+    return jsonify({"expires_at": expires_at.isoformat()}), 202
+
+
 @invitations_bp.post("/accept")
 def accept_invitation():
     data = parse_json_body(AcceptInvitationRequest)
-    user, invitation, account_created = service.accept(data.token, data.full_name, data.password)
+    user, invitation, account_created = service.accept(
+        data.token, data.full_name, data.password, data.verification_code
+    )
     school_id = invitation.school_id
     body = {
         "user": UserOut.model_validate(user).model_dump(mode="json"),

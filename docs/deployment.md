@@ -149,8 +149,26 @@ deployed only after GitHub Actions passes). Python 3.12 comes from
 | `FRONTEND_ORIGIN` | the Vercel address above | Render dashboard |
 | `PROXY_SHARED_SECRET` | the secret shared with Vercel (same value) | Render dashboard |
 | `TRUSTED_PROXY_COUNT` | `0`: the visitor's address comes from the frontend instead | `render.yaml` |
+| `EMAIL_BACKEND` | `smtp` (unset: `disabled`) | Render dashboard |
+| `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD` | the mail provider's SMTP settings | Render dashboard |
 
 `MIGRATION_DATABASE_URL` is deliberately absent.
+
+### Email
+
+New accounts need a code emailed to the invited address, and password
+resets send a link, so the API needs an SMTP provider (for example Brevo,
+Resend, Mailgun or Amazon SES; most have a free tier). Set the variables
+above in the dashboard, not in `render.yaml`: a half-set `smtp`
+configuration stops the API from starting, by design. Until they are set,
+`EMAIL_BACKEND` stays `disabled`: the API runs, but **nobody new can create
+an account and password reset answers `503`**. Existing users and
+invitations for existing accounts are unaffected. The sending domain should
+have SPF and DKIM records, or codes will land in spam.
+
+To check: invite a test address you can read, press "Email me a code" on
+the invitation page and confirm the code arrives; then use "Forgot your
+password?" on the login page.
 
 ### Render turns on gunicorn's access log
 
@@ -273,11 +291,12 @@ self-hosted Next.js server would pass on whatever the visitor sent.
 
 ## Known gaps before real schools
 
+- **Email must be set up** (see "Email" above) before anyone new can join.
 - **One shared proxy secret at a time:** changing it means a few minutes of
   refused API requests (see "Changing secrets").
 - **`flask prune-sessions` is not scheduled.** Expired sessions are deleted
   when next used, and old failed-login records are only meaningless hashes,
-  but a scheduler is needed.
+  but a scheduler is needed. It also deletes used and expired reset links.
 - **Vercel's own request logs** have not been checked for query strings.
 - **Backups and restore** have not been tested; Neon's free plan keeps only a
   short history.

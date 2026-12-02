@@ -33,6 +33,7 @@ TABLES_TO_CLEAN = (
     "assessments",
     "audit_events",
     "login_attempts",
+    "password_reset_tokens",
     "sessions",
     "invitations",
     "attendance_marks",

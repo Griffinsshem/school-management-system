@@ -363,6 +363,10 @@ events but cannot change or delete them. Recorded actions:
 | `invitation.revoked`     | An invitation is revoked, or a revocation is refused (`404`) |
 | `invitation.accepted`    | An invitation is accepted (the actor is the person joining), or reuse of an expired, revoked or used invitation is refused |
 | `invitation.previewed`   | Preview of an expired, revoked or used invitation is refused |
+| `invitation.verification_sent` | A verification code is emailed for an invitation |
+| `invitation.verification_failed` | A wrong verification code is refused (`denied`) |
+| `password_reset.requested` | A reset link is created for an account (target: the user) |
+| `user.password_reset`    | A password is changed with a reset link (the actor is that user) |
 | A permission name        | A user is refused for lacking that permission, for example `members.manage` |
 
 To read the trail during development:
@@ -376,7 +380,7 @@ address to a role with `POST /api/v1/school/invitations`; a platform admin
 can invite a school's administrator with
 `POST /api/v1/platform/schools/{id}/invitations`. The response contains an
 `accept_url`, shown once, for the inviter to share (for example by WhatsApp
-or SMS). There is no email delivery yet.
+or SMS).
 
 - The link looks like `FRONTEND_ORIGIN/invitations/accept#token=...`. The
   token is after `#`, which browsers never send to servers; the page sends
@@ -386,12 +390,38 @@ or SMS). There is no email delivery yet.
   person to the same role again replaces the earlier link.
 - `POST /api/v1/invitations/preview` with `{"token": "..."}` shows the
   school, role, email and whether that email already has an account.
-- `POST /api/v1/invitations/accept` with `{"token", "full_name", "password"}`
-  creates the account (12 to 128 character password) and signs the person in.
-  If the email already has an account, the person must be logged in as that
-  account and only `{"token"}` is needed; the role is added.
+- `POST /api/v1/invitations/verification-code` with `{"token": "..."}`
+  emails a six-digit code to the invited address (`202`). Only for addresses
+  without an account (`409` otherwise), at most 5 per invitation and one a
+  minute (`429`), `503` if email is not set up.
+- `POST /api/v1/invitations/accept` with `{"token", "full_name", "password",
+  "verification_code"}` creates the account (12 to 128 character password)
+  and signs the person in. Codes last 15 minutes and 5 wrong tries cancel
+  one. If the email already has an account, the person must be logged in as
+  that account and only `{"token"}` is needed; the role is added.
 - An unknown, expired, revoked or already used link always gets the same
   `404`.
+
+### Password reset
+
+- `POST /api/v1/auth/password-reset` with `{"email": "..."}` always answers
+  `202` with the same message, and emails a link if an active account uses
+  the address. At most 3 requests per address and 20 per IP an hour (`429`);
+  `503` if email is not set up.
+- The link looks like `FRONTEND_ORIGIN/reset-password#token=...`, works once
+  and lasts 30 minutes (`PASSWORD_RESET_LIFETIME`). Asking again replaces it.
+- `POST /api/v1/auth/password-reset/confirm` with `{"token", "password"}`
+  sets the new password and signs the account out everywhere. Every
+  unusable link gets the same `404`.
+
+### Email
+
+`EMAIL_BACKEND` chooses how email is sent: `console` in development (the
+message, with its code or link, is written to the log), `memory` in the
+automated tests, `outbox` for the browser tests (JSON files in
+`backend/.e2e-outbox`), and `smtp` in production (see `.env.example`). The
+production default is `disabled`: features that need email answer `503`.
+`flask prune-sessions` also deletes used and expired reset links.
 
 ### Students
 

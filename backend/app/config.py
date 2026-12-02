@@ -6,16 +6,22 @@ development, or from the host's settings in production.
 """
 
 import os
+import re
 from datetime import timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy.engine import make_url
+
+from app.mailer import BACKENDS as EMAIL_BACKENDS
+from app.mailer import LOCAL_BACKENDS as LOCAL_EMAIL_BACKENDS
+from app.mailer import SMTP_SECURITY_MODES
 
 MIN_SECRET_KEY_LENGTH = 32
 TEST_DATABASE_SUFFIX = "_test"
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MAX_TRUSTED_PROXY_COUNT = 5
 MIN_PROXY_SECRET_LENGTH = 32
+_EMAIL_SHAPE = re.compile(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+")
 
 
 class BaseConfig:
@@ -63,6 +69,36 @@ class BaseConfig:
 
     # How long an invitation link stays usable.
     INVITATION_LIFETIME = timedelta(days=7)
+    # A new account proves it owns the invited email with a six-digit code
+    # sent there: valid this long, this many wrong tries before it is
+    # cancelled, at most this many codes per invitation, and a pause between
+    # two codes (so the address cannot be flooded).
+    VERIFICATION_CODE_LIFETIME = timedelta(minutes=15)
+    VERIFICATION_CODE_MAX_ATTEMPTS = 5
+    VERIFICATION_CODE_MAX_SENDS = 5
+    VERIFICATION_CODE_RESEND_INTERVAL = timedelta(seconds=60)
+
+    # Password reset links: valid this long, and at most this many requests
+    # per email address and per IP address within the window.
+    PASSWORD_RESET_LIFETIME = timedelta(minutes=30)
+    PASSWORD_RESET_WINDOW = timedelta(hours=1)
+    PASSWORD_RESET_MAX_PER_ACCOUNT = 3
+    PASSWORD_RESET_MAX_PER_IP = 20
+
+    # Email (see app.mailer). Production sends nothing until SMTP is set up.
+    EMAIL_BACKEND = "disabled"
+    # Development and test backends write codes where others could read them.
+    ALLOW_LOCAL_EMAIL_BACKENDS = False
+    EMAIL_FROM: str | None = None
+    SMTP_HOST: str | None = None
+    SMTP_PORT = 587
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    # "starttls" (usually port 587) or "ssl" (usually port 465). Never plain.
+    SMTP_SECURITY = "starttls"
+    EMAIL_TIMEOUT_SECONDS = 10
+    # For the `outbox` backend (browser tests) only.
+    EMAIL_OUTBOX_DIR: str | None = None
 
 
 class DevelopmentConfig(BaseConfig):
@@ -70,6 +106,9 @@ class DevelopmentConfig(BaseConfig):
     # Local development runs on plain http, where Secure cookies are not sent.
     AUTH_COOKIE_SECURE = False
     FRONTEND_ORIGIN = "http://127.0.0.1:3000"
+    # Codes and links are written to the log instead of being sent.
+    EMAIL_BACKEND = "console"
+    ALLOW_LOCAL_EMAIL_BACKENDS = True
 
 
 class ProductionConfig(BaseConfig):
@@ -82,6 +121,9 @@ class TestingConfig(BaseConfig):
     SECRET_KEY = "testing-only-key-never-use-outside-tests"  # noqa: S105
     AUTH_COOKIE_SECURE = False
     FRONTEND_ORIGIN = "http://localhost:3000"
+    # Messages are kept in memory for the tests to read (app.mailer.outbox).
+    EMAIL_BACKEND = "memory"
+    ALLOW_LOCAL_EMAIL_BACKENDS = True
 
 
 CONFIGS: dict[str, type[BaseConfig]] = {
@@ -117,6 +159,24 @@ def load_from_environment(config: dict) -> None:
             config["TRUSTED_PROXY_COUNT"] = int(proxy_count)
         except ValueError:
             raise RuntimeError("TRUSTED_PROXY_COUNT must be a whole number.") from None
+    _load_email_settings(config)
+
+
+def _load_email_settings(config: dict) -> None:
+    for name in ("EMAIL_BACKEND", "SMTP_SECURITY"):
+        value = os.environ.get(name)
+        if value:
+            config[name] = value.strip().lower()
+    for name in ("EMAIL_FROM", "SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "EMAIL_OUTBOX_DIR"):
+        value = os.environ.get(name)
+        if value:
+            config[name] = value.strip() if name != "SMTP_PASSWORD" else value
+    port = os.environ.get("SMTP_PORT")
+    if port:
+        try:
+            config["SMTP_PORT"] = int(port)
+        except ValueError:
+            raise RuntimeError("SMTP_PORT must be a whole number.") from None
 
 
 def validate_config(config: dict) -> None:
@@ -142,6 +202,39 @@ def validate_config(config: dict) -> None:
 
     _validate_frontend_origin(config)
     _validate_proxy_secret(config)
+    _validate_email(config)
+
+
+def _validate_email(config: dict) -> None:
+    """Refuse email settings that would leak codes or send them unencrypted."""
+    backend = config.get("EMAIL_BACKEND")
+    if backend not in EMAIL_BACKENDS:
+        raise RuntimeError(f"EMAIL_BACKEND must be one of: {', '.join(EMAIL_BACKENDS)}.")
+    if backend in LOCAL_EMAIL_BACKENDS and not config.get("ALLOW_LOCAL_EMAIL_BACKENDS"):
+        raise RuntimeError(
+            f"EMAIL_BACKEND={backend} is for development and tests only: it does not send "
+            "email and exposes codes and links. Use smtp (or disabled) here."
+        )
+    if backend == "outbox" and not config.get("EMAIL_OUTBOX_DIR"):
+        raise RuntimeError("EMAIL_OUTBOX_DIR must be set for EMAIL_BACKEND=outbox.")
+    if backend != "smtp":
+        return
+
+    if not config.get("SMTP_HOST"):
+        raise RuntimeError("SMTP_HOST must be set for EMAIL_BACKEND=smtp.")
+    if config.get("SMTP_SECURITY") not in SMTP_SECURITY_MODES:
+        raise RuntimeError(f"SMTP_SECURITY must be one of: {', '.join(SMTP_SECURITY_MODES)}.")
+    port = config.get("SMTP_PORT")
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise RuntimeError("SMTP_PORT must be between 1 and 65535.")
+    if bool(config.get("SMTP_USERNAME")) != bool(config.get("SMTP_PASSWORD")):
+        raise RuntimeError("Set both SMTP_USERNAME and SMTP_PASSWORD, or neither.")
+    sender = config.get("EMAIL_FROM") or ""
+    address = sender.rsplit("<", 1)[-1].rstrip(">").strip()
+    if not _EMAIL_SHAPE.fullmatch(address) or "\n" in sender or "\r" in sender:
+        raise RuntimeError(
+            'EMAIL_FROM must be an address such as "School System <no-reply@example.com>".'
+        )
 
 
 def _validate_proxy_secret(config: dict) -> None:

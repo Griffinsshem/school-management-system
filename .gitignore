@@ -16,6 +16,8 @@ venv/
 .coverage
 htmlcov/
 instance/
+# Emails saved by the browser tests' API (backend/scripts/e2e_server.py).
+.e2e-outbox/
 
 # ---- Node / frontend ----
 node_modules/

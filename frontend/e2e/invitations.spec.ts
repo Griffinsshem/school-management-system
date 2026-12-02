@@ -1,11 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { SCHOOL_A, errorMessage, invite, logIn, logInToSchoolA, uniqueEmail } from "./helpers";
+import {
+  SCHOOL_A,
+  confirmEmail,
+  emailCount,
+  requestCode,
+  errorMessage,
+  invite,
+  logIn,
+  logInToSchoolA,
+  uniqueEmail,
+} from "./helpers";
 
 // Fake people created during the tests, in the test database only.
 const PASSWORD = "a long enough password";
 
-async function createAccount(page: Page, fullName: string, password: string) {
+async function createAccount(page: Page, email: string, fullName: string, password: string) {
+  await confirmEmail(page, email);
   await page.getByLabel("Full name").fill(fullName);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Type the password again").fill(password);
@@ -35,7 +46,21 @@ test("a new person accepts an invitation and creates an account", async ({ page,
   await guest.reload();
   await expect(guest.getByRole("heading", { name: "Create your account" })).toBeVisible();
 
+  // Holding the link is not enough: the account needs a code emailed to the
+  // invited address.
   await guest.getByLabel("Full name").fill("New Teacher");
+  await guest.getByRole("button", { name: "Create account and join" }).click();
+  await expect(errorMessage(guest)).toHaveText("First press \u201cEmail me a code\u201d and check your email.");
+  expect(await emailCount(email)).toBe(0);
+  const code = await requestCode(guest, email);
+  await expect(guest.getByText(`We have sent a 6-digit code to ${email}.`)).toBeVisible();
+  await guest.getByLabel("Code from the email").fill(code === "000000" ? "111111" : "000000");
+  await guest.getByLabel("Password", { exact: true }).fill("a long enough password");
+  await guest.getByLabel("Type the password again").fill("a long enough password");
+  await guest.getByRole("button", { name: "Create account and join" }).click();
+  await expect(errorMessage(guest)).toHaveText("That code is not right. Check it and try again.");
+  await guest.getByLabel("Code from the email").fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+
   await guest.getByLabel("Password", { exact: true }).fill("too short");
   await guest.getByLabel("Type the password again").fill("too short");
   await guest.getByRole("button", { name: "Create account and join" }).click();
@@ -74,7 +99,7 @@ test("an existing account logs in to accept, after the wrong account logs out", 
     const context = await browser.newContext();
     const tab = await context.newPage();
     await tab.goto(await invite(page, email, "teacher"));
-    await createAccount(tab, "Demo Teacher", PASSWORD);
+    await createAccount(tab, email, "Demo Teacher", PASSWORD);
     await expect(tab).toHaveURL("/");
     await context.close();
   }

@@ -1,3 +1,6 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
 import { expect, type Page } from "@playwright/test";
 
 // The fake administrator created by backend/scripts/e2e_server.py in the test
@@ -67,4 +70,72 @@ export async function openRoleAllows(page: Page) {
   if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
     await details.locator("summary").click();
   }
+}
+
+// Emails are not sent in the browser tests: backend/scripts/e2e_server.py
+// saves each one as a JSON file here. Keep in sync with that script.
+const OUTBOX_DIR = path.resolve(__dirname, "../../backend/.e2e-outbox");
+
+type SavedEmail = { to: string; subject: string; body: string };
+
+// The newest email to `to` that arrived after `since` other emails to them,
+// waiting for it to arrive.
+async function latestEmail(to: string, since = 0): Promise<SavedEmail> {
+  let found: SavedEmail[] = [];
+  await expect
+    .poll(
+      async () => {
+        let names: string[] = [];
+        try {
+          names = (await readdir(OUTBOX_DIR)).filter((name) => name.endsWith(".json")).sort();
+        } catch {
+          names = [];
+        }
+        const emails = await Promise.all(
+          names.map(async (name) => JSON.parse(await readFile(path.join(OUTBOX_DIR, name), "utf8"))),
+        );
+        found = (emails as SavedEmail[]).filter((email) => email.to === to);
+        return found.length;
+      },
+      { message: `an email to ${to}`, timeout: 10_000 },
+    )
+    .toBeGreaterThan(since);
+  return found[found.length - 1];
+}
+
+export async function emailCount(to: string): Promise<number> {
+  try {
+    const names = (await readdir(OUTBOX_DIR)).filter((name) => name.endsWith(".json"));
+    const emails = await Promise.all(
+      names.map(async (name) => JSON.parse(await readFile(path.join(OUTBOX_DIR, name), "utf8"))),
+    );
+    return (emails as SavedEmail[]).filter((email) => email.to === to).length;
+  } catch {
+    return 0;
+  }
+}
+
+// On the "Create your account" page: ask for a code and read it from the
+// email, as the invitee would.
+export async function requestCode(page: Page, email: string): Promise<string> {
+  const before = await emailCount(email);
+  await page.getByRole("button", { name: /Email me a code|Send a new code/ }).click();
+  const message = await latestEmail(email, before);
+  const code = /\b(\d{6})\b/.exec(message.body)?.[1];
+  expect(code).toBeTruthy();
+  return code!;
+}
+
+// Asks for a code and types it in.
+export async function confirmEmail(page: Page, email: string) {
+  const code = await requestCode(page, email);
+  await page.getByLabel("Code from the email").fill(code);
+}
+
+// The password reset link in the newest reset email to `email`.
+export async function resetLink(email: string, since = 0): Promise<string> {
+  const message = await latestEmail(email, since);
+  const link = message.body.split("\n").find((line) => line.includes("/reset-password#token="));
+  expect(link).toBeTruthy();
+  return link!.trim();
 }

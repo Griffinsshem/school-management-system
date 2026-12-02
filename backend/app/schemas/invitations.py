@@ -64,6 +64,14 @@ class AcceptInvitationRequest(BaseModel):
     token: str = Field(min_length=1, max_length=MAX_TOKEN_LENGTH)
     full_name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
     password: str | None = Field(default=None, min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    # The six-digit code emailed to the invited address (new accounts only).
+    verification_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
+
+    @field_validator("verification_code", mode="before")
+    @classmethod
+    def _code_without_spaces(cls, value):
+        # People copy codes with spaces ("123 456"); only digits matter.
+        return value.replace(" ", "") if isinstance(value, str) else value
 
     @field_validator("full_name")
     @classmethod

@@ -139,12 +139,23 @@ Invitations are under Row-Level Security. Because an invitee has no school
 yet, the database function `invitation_by_token_hash` (owned by the schema
 owner, callable only by `sms_app`) finds one invitation by its exact token
 hash; it is the only way past the policy. Links are shared by the inviter
-for now; email delivery is planned once a provider is chosen.
+(for example by WhatsApp).
 
-## Password reset (planned, B8)
+**Email verification: implemented.** Holding a link does not prove owning
+the invited email, so creating a NEW account also needs a six-digit code
+emailed to that address (`POST /api/v1/invitations/verification-code`, then
+`verification_code` on accept). Existing accounts prove themselves by
+logging in. The code's HMAC, expiry, wrong tries and codes sent are stored
+on the invitation.
 
-Self-service reset by email requires an email provider, still to be chosen.
-Until then a school administrator can reset a user's password.
+## Password reset
+
+**Implemented.** `POST /api/v1/auth/password-reset` emails a single-use,
+30-minute link (`/reset-password#token=...`) and answers the same whether or
+not the address has an account; `POST /api/v1/auth/password-reset/confirm`
+sets the new password, signs out every session and marks the address as
+verified. Tokens are hashed in `password_reset_tokens` (not school-owned, so
+no Row-Level Security). Email goes through `app.mailer` (SMTP in production).
 
 ## Data protection
 

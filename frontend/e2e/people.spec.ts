@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ADMIN_PASSWORD, PRINCIPAL_EMAIL, SCHOOL_A, SCHOOL_B_CHOICE, errorMessage, invite, logIn, logInToSchoolA, uniqueEmail } from "./helpers";
+import { ADMIN_PASSWORD, PRINCIPAL_EMAIL, SCHOOL_A, SCHOOL_B_CHOICE, confirmEmail, errorMessage, invite, logIn, logInToSchoolA, uniqueEmail } from "./helpers";
 
 async function openPeople(page: Page) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "People" }).click();
@@ -101,6 +101,7 @@ test("an administrator removes a member, but never the last administrator", asyn
   const link = await invite(page, email, "teacher");
   const joiner = await (await browser.newContext()).newPage();
   await joiner.goto(link);
+  await confirmEmail(joiner, email);
   await joiner.getByLabel("Full name").fill("Leaving Teacher");
   await joiner.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD + " x");
   await joiner.getByLabel("Type the password again").fill(ADMIN_PASSWORD + " x");

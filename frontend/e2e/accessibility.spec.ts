@@ -155,6 +155,20 @@ test("logged-out pages pass", async ({ page }) => {
     await page.goto("/invitations/accept#token=made-up-token");
     await expect(page.getByRole("heading", { name: "This link is not valid" })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+    // Without a token first: once a link is opened, the tab keeps its token.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto("/reset-password");
+    await expect(page.getByRole("heading", { name: "This link is not valid" })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    await page.goto("/forgot-password");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    await page.goto("/reset-password#token=any-token");
+    await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    await page.goto("/no-such-page");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
   }
 });
 
