@@ -15,6 +15,14 @@ APP_VARIABLES = (
     "FRONTEND_ORIGIN",
     "TRUSTED_PROXY_COUNT",
     "PROXY_SHARED_SECRET",
+    "EMAIL_BACKEND",
+    "EMAIL_FROM",
+    "EMAIL_OUTBOX_DIR",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "SMTP_SECURITY",
 )
 
 
@@ -138,3 +146,80 @@ def test_development_runs_without_the_proxy_secret(env):
     app = create_app("development")
 
     assert app.config["PROXY_SHARED_SECRET"] is None
+
+
+# Email.
+
+
+def test_production_sends_no_email_until_smtp_is_set_up(production_env):
+    app = create_app("production")
+
+    assert app.config["EMAIL_BACKEND"] == "disabled"
+
+
+def test_development_writes_email_to_the_log(env):
+    env.setenv("SECRET_KEY", VALID_KEY)
+    env.setenv("DATABASE_URL", VALID_DB_URL)
+
+    assert create_app("development").config["EMAIL_BACKEND"] == "console"
+
+
+@pytest.mark.parametrize("backend", ["console", "outbox", "memory"])
+def test_production_refuses_backends_that_expose_codes(production_env, backend):
+    production_env.setenv("EMAIL_BACKEND", backend)
+    production_env.setenv("EMAIL_OUTBOX_DIR", "email-outbox")
+
+    with pytest.raises(RuntimeError, match="development and tests only"):
+        create_app("production")
+
+
+def test_unknown_email_backend_is_rejected(production_env):
+    production_env.setenv("EMAIL_BACKEND", "carrier-pigeon")
+
+    with pytest.raises(RuntimeError, match="EMAIL_BACKEND must be one of"):
+        create_app("production")
+
+
+@pytest.fixture
+def smtp_env(production_env):
+    production_env.setenv("EMAIL_BACKEND", "smtp")
+    production_env.setenv("SMTP_HOST", "smtp.example.com")
+    production_env.setenv("SMTP_USERNAME", "user")
+    production_env.setenv("SMTP_PASSWORD", "password")
+    production_env.setenv("EMAIL_FROM", "School System <no-reply@example.com>")
+    return production_env
+
+
+def test_valid_smtp_settings_start(smtp_env):
+    smtp_env.setenv("SMTP_PORT", "465")
+    smtp_env.setenv("SMTP_SECURITY", "SSL")
+
+    config = create_app("production").config
+
+    assert (config["EMAIL_BACKEND"], config["SMTP_PORT"], config["SMTP_SECURITY"]) == (
+        "smtp",
+        465,
+        "ssl",
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("SMTP_HOST", None, "SMTP_HOST must be set"),
+        ("EMAIL_FROM", None, "EMAIL_FROM must be an address"),
+        ("EMAIL_FROM", "not an address", "EMAIL_FROM must be an address"),
+        ("SMTP_SECURITY", "none", "SMTP_SECURITY must be one of"),
+        ("SMTP_PORT", "0", "SMTP_PORT must be between"),
+        ("SMTP_PORT", "smtp", "SMTP_PORT must be a whole number"),
+        ("SMTP_PASSWORD", None, "Set both SMTP_USERNAME and SMTP_PASSWORD"),
+    ],
+)
+def test_incomplete_or_unsafe_smtp_settings_are_rejected(smtp_env, name, value, message):
+    if value is None:
+        smtp_env.delenv(name)
+    else:
+        smtp_env.setenv(name, value)
+
+    with pytest.raises(RuntimeError, match=message):
+        create_app("production")

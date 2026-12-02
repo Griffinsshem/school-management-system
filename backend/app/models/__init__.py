@@ -11,6 +11,7 @@ from app.models.guardian import Guardian, StudentGuardian
 from app.models.invitation import Invitation
 from app.models.login_attempt import LoginAttempt
 from app.models.membership import Membership
+from app.models.password_reset import PasswordResetToken
 from app.models.payments import Payment, PaymentCancellation, ReceiptCounter
 from app.models.report_comment import ReportComment
 from app.models.school import School
@@ -39,6 +40,7 @@ __all__ = [
     "LoginAttempt",
     "Mark",
     "Membership",
+    "PasswordResetToken",
     "Payment",
     "PaymentCancellation",
     "ReceiptCounter",

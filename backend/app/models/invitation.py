@@ -47,6 +47,14 @@ class Invitation(db.Model):
             postgresql_where=text(PENDING),
         ),
         Index("ix_invitations_school_created", "school_id", "created_at"),
+        CheckConstraint(
+            "(verification_code_hash IS NULL) = (verification_expires_at IS NULL)",
+            name="verification_code_complete",
+        ),
+        CheckConstraint(
+            "verification_attempts >= 0 AND verification_sends >= 0",
+            name="verification_counts_positive",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -64,6 +72,16 @@ class Invitation(db.Model):
         ForeignKey("users.id", ondelete="RESTRICT")
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Email verification for a new account (see app.invitations): the
+    # current six-digit code, as an HMAC keyed with SECRET_KEY (a plain hash
+    # of six digits could be reversed by trying them all), its expiry, wrong
+    # tries against it, and how many codes this invitation has sent.
+    verification_code_hash: Mapped[str | None] = mapped_column(String(TOKEN_HASH_LENGTH))
+    verification_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verification_attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    verification_sends: Mapped[int] = mapped_column(default=0, server_default="0")
+    verification_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @classmethod
     def find_by_token_hash(cls, token_hash: str) -> "Invitation | None":
