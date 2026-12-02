@@ -1,8 +1,9 @@
-"""Login, logout, "who am I" and choosing the active school."""
+"""Login, logout, "who am I", choosing the active school, and password reset."""
 
 from flask import Blueprint, current_app, g, jsonify
 from sqlalchemy import select
 
+from app import password_reset
 from app.auth import rate_limit
 from app.auth.passwords import (
     PasswordPolicyError,
@@ -25,7 +26,12 @@ from app.extensions import db
 from app.models import User
 from app.models.user import normalize_email
 from app.schemas import parse_json_body
-from app.schemas.auth import LoginRequest, UserOut
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    UserOut,
+)
 from app.schemas.schools import MembershipOut, SchoolOut, SelectSchoolRequest
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -126,3 +132,21 @@ def choose_active_school():
         "Active school set: school_id=%s user_id=%s", school.id, g.current_user.id
     )
     return jsonify(_context_json(g.current_user)), 200
+
+
+@auth_bp.post("/password-reset")
+def request_password_reset():
+    data = parse_json_body(PasswordResetRequest)
+    password_reset.request_reset(data.email)
+    # The same answer whether or not the address has an account.
+    return jsonify({"message": password_reset.REQUESTED}), 202
+
+
+@auth_bp.post("/password-reset/confirm")
+def confirm_password_reset():
+    data = parse_json_body(PasswordResetConfirmRequest)
+    password_reset.confirm_reset(data.token, data.password)
+    response = jsonify({"message": "Your password has been changed. Log in with it now."})
+    # Every session of the account has ended, including any in this browser.
+    clear_session_cookie(response)
+    return response, 200

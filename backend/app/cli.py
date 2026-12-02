@@ -5,7 +5,7 @@ from flask import Flask, current_app
 from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import audit
+from app import audit, password_reset
 from app.auth import rate_limit
 from app.auth.passwords import PasswordPolicyError, hash_password
 from app.auth.sessions import utcnow
@@ -117,7 +117,7 @@ def register_cli(app: Flask) -> None:
 
     @app.cli.command("prune-sessions")
     def prune_sessions() -> None:
-        """Delete expired sessions and old failed-login records."""
+        """Delete expired sessions, old rate-limit records and spent reset links."""
         now = utcnow()
         idle_cutoff = now - current_app.config["SESSION_IDLE_TIMEOUT"]
         sessions = db.session.execute(
@@ -126,5 +126,9 @@ def register_cli(app: Flask) -> None:
             )
         ).rowcount
         attempts = rate_limit.prune(now)
+        resets = password_reset.prune(now)
         db.session.commit()
-        click.echo(f"Deleted {sessions} expired sessions and {attempts} old login attempts.")
+        click.echo(
+            f"Deleted {sessions} expired sessions, {attempts} old login attempts "
+            f"and {resets} used or expired password reset links."
+        )
