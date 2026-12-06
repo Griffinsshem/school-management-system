@@ -106,9 +106,19 @@ after logging in, with its county and their role there.
 
 ```bash
 npm run lint
+npm test          # unit tests (Vitest), a few seconds
 npm run build
 npx tsc --noEmit
 ```
+
+## Unit tests
+
+Vitest runs the `*.test.ts` files next to the code in `src/lib`: the helpers
+that need no browser or server (money and amounts, scores and grades,
+dates, paths, `safeNext`, and the API client with a fake `fetch`). Dates are
+tested in Kenya time whatever the computer's zone. Use `npm run test:watch`
+while working. A rule that pages and the API must agree on (rounding a grade,
+counting a comment's length) belongs here, with a case for each edge.
 
 ## Browser tests
 
