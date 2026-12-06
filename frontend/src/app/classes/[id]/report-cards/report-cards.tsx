@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, Notice, inlineButtonClass, inputClass, labelClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { describeMarksError, hasAnyMarksAccess } from "@/lib/assessments";
 import {
   MAX_COMMENT_LENGTH,
@@ -82,14 +82,12 @@ function Cards({ classId }: { classId: string }) {
       return;
     }
     let cancelled = false;
-    api<ClassReportCards>(`/school/classes/${classId}/report-cards?${new URLSearchParams({ term: String(term) })}`).then(
+    appApi<ClassReportCards>(`/school/classes/${classId}/report-cards?${new URLSearchParams({ term: String(term) })}`).then(
       (response) => {
         if (cancelled) {
           return;
         }
-        if (response.status === 401) {
-          goToLogin(reportCardsPath(classId, term));
-        } else if (response.status === 404) {
+        if (response.status === 404) {
           setNotFound(true);
         } else if (response.ok) {
           setError(null);
@@ -287,14 +285,12 @@ function CommentForm({
     }
     setPending(true);
     const query = new URLSearchParams({ term: String(data.term.number) });
-    const response = await api<OneReportCard>(`/school/classes/${classId}/report-cards/${card.id}/comment?${query}`, {
+    const response = await appApi<OneReportCard>(`/school/classes/${classId}/report-cards/${card.id}/comment?${query}`, {
       method: "PUT",
       body: { comment: text },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(reportCardsPath(classId, data.term.number));
-    } else if (response.ok) {
+    if (response.ok) {
       const next = response.data.student;
       setText(next.comment?.text ?? "");
       setNotice(next.comment ? `Comment saved for ${card.full_name}.` : `Comment removed for ${card.full_name}.`);

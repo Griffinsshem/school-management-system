@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { formatDay, isDate, kenyaToday } from "@/lib/attendance";
 import {
   billPath,
@@ -49,13 +49,11 @@ function DayView({ date }: { date: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<DayPayments>(`/school/fees/payments?${new URLSearchParams({ date })}`).then((response) => {
+    appApi<DayPayments>(`/school/fees/payments?${new URLSearchParams({ date })}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(paymentsDayPath(date === today ? undefined : date));
-      } else if (response.ok) {
+      if (response.ok) {
         setDay(response.data);
       } else {
         setError(withReference(response.error));

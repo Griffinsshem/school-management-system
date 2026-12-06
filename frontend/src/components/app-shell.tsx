@@ -4,29 +4,13 @@ import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ErrorMessage } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { api, appApi, withReference, type Me } from "@/lib/api";
+import { cancelLoggingOut, startLoggingOut } from "@/lib/session";
 import { confirmLeave } from "@/lib/unsaved-changes";
 
 // The frame of every page that needs a login: it asks the API who is logged
 // in, sends the person to the login page if nobody is (or the session has
 // ended), and shows the header with navigation and "Log out".
-
-export function loginUrl(next: string): string {
-  return `/login?next=${encodeURIComponent(next)}&expired=1`;
-}
-
-// Next.js keeps recently visited pages, hidden, in the browser tab so going
-// back is instant. When a session ends, everything the previous person saw
-// must go, so these load the login page afresh instead.
-export function goToLogin(next: string) {
-  // A request that was still on its way when the person clicked "Log out"
-  // comes back 401 once the session has ended. That is not an expired
-  // session: the logout itself decides where to go.
-  if (loggingOut) {
-    return;
-  }
-  window.location.replace(loginUrl(next));
-}
 
 // The pages a person can open, in menu order. The home page groups the same
 // links (see app/home.tsx), so both always agree on who sees what.
@@ -45,9 +29,6 @@ export function menuLinks(me: Me): { href: string; label: string }[] {
     .filter((link) => link.show)
     .map(({ href, label }) => ({ href, label }));
 }
-
-// Set while "Log out" is in progress (one tab, one page at a time).
-let loggingOut = false;
 
 // A light outline button that reads on the dark band.
 const bandButtonClass =
@@ -74,14 +55,13 @@ export function AppShell({
 
   useEffect(() => {
     let cancelled = false;
-    api<Me>("/auth/me").then((result) => {
+    // After logging in again, back to this page's own address.
+    appApi<Me>("/auth/me", { next: path }).then((result) => {
       if (cancelled) {
         return;
       }
       if (result.ok) {
         setMe(result.data);
-      } else if (result.status === 401) {
-        goToLogin(path);
       } else {
         setError(withReference(result.error));
       }
@@ -97,13 +77,15 @@ export function AppShell({
     }
     setError(null);
     setPending(true);
-    loggingOut = true;
+    startLoggingOut();
+    // The plain client: a 401 here means the session had already ended,
+    // which is what logging out wants anyway.
     const result = await api("/auth/logout", { method: "POST" });
     if (result.ok || result.status === 401) {
       logOutCompleted();
       return;
     }
-    loggingOut = false;
+    cancelLoggingOut();
     setPending(false);
     setError(withReference(result.error));
   }

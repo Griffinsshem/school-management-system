@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   ErrorMessage,
   Notice,
@@ -13,7 +13,7 @@ import {
   labelClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import { confirmLeave, useUnsavedChanges } from "@/lib/unsaved-changes";
 import {
   REASONS,
@@ -123,13 +123,11 @@ function RegisterView({ classId, date }: { classId: string; date: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<RegisterData>(path).then((response) => {
+    appApi<RegisterData>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(registerPath(classId, date));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (!response.ok && response.status === 422) {
         setNoRegister(describeError(response.status, response.error));
@@ -181,16 +179,14 @@ function RegisterView({ classId, date }: { classId: string; date: string }) {
       return;
     }
     setPending(true);
-    const response = await api<RegisterData>(path, {
+    const response = await appApi<RegisterData>(path, {
       method: "PUT",
       body: {
         marks: register.marks.map((mark) => ({ student_id: mark.student.id, ...draft[mark.student.id] })),
       },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(registerPath(classId, date));
-    } else if (response.ok) {
+    if (response.ok) {
       setRegister(response.data);
       setDraft(draftFrom(response.data));
       setNotice(response.status === 201 ? "Register saved." : "Changes saved.");

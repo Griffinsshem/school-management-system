@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { describeMarksError, hasAnyMarksAccess } from "@/lib/assessments";
-import { reportCardPath, reportCardsPath, type OneReportCard } from "@/lib/report-cards";
+import { reportCardsPath, type OneReportCard } from "@/lib/report-cards";
 
 import { ReportCardView } from "../report-card-view";
 import { CardsNotFound } from "../report-cards";
@@ -45,13 +45,11 @@ function Card({ classId, studentId }: { classId: string; studentId: string }) {
     }
     let cancelled = false;
     const query = new URLSearchParams({ term: String(term) });
-    api<OneReportCard>(`/school/classes/${classId}/report-cards/${studentId}?${query}`).then((response) => {
+    appApi<OneReportCard>(`/school/classes/${classId}/report-cards/${studentId}?${query}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(reportCardPath(classId, studentId, term));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setData(response.data);

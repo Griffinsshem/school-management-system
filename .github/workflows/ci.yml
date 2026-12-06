@@ -83,7 +83,7 @@ jobs:
         run: pytest -v
 
   frontend:
-    name: Frontend (lint, build, types, audit)
+    name: Frontend (lint, unit tests, build, types, audit)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -110,6 +110,11 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      # The helpers in src/lib (money, scores, grades, the API client): a few
+      # seconds, so they run before the slower steps.
+      - name: Unit tests
+        run: npm test
 
       # The build generates the route types that the type check needs.
       - name: Production build

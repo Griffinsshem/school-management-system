@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   dangerButtonClass,
   ErrorMessage,
@@ -14,7 +14,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import { kenyaToday, registerPath } from "@/lib/attendance";
 import type { ClassList as YearClasses } from "@/lib/classes";
 import { MAX_ENROL_AT_ONCE, type ClassList, type ClassStudent } from "@/lib/enrolments";
@@ -107,13 +107,11 @@ function Students({
 
   useEffect(() => {
     let cancelled = false;
-    api<ClassList>(path).then((response) => {
+    appApi<ClassList>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/classes/${classId}`);
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setList(response.data);
@@ -133,7 +131,7 @@ function Students({
       return;
     }
     let cancelled = false;
-    api<YearClasses>(`/school/classes?${new URLSearchParams({ academic_year_id: yearId })}`).then((response) => {
+    appApi<YearClasses>(`/school/classes?${new URLSearchParams({ academic_year_id: yearId })}`).then((response) => {
       const mine = response.ok ? response.data.classes.find((c) => c.id === classId) : undefined;
       if (!cancelled && mine) {
         setMyPart({ isClassTeacher: mine.is_class_teacher, subjects: mine.my_subjects });
@@ -302,7 +300,7 @@ function StudentTable({
     }
     let cancelled = false;
     const params = new URLSearchParams({ academic_year_id: list.class.academic_year_id });
-    api<YearClasses>(`/school/classes?${params}`).then((response) => {
+    appApi<YearClasses>(`/school/classes?${params}`).then((response) => {
       if (!cancelled && response.ok) {
         setClasses(response.data.classes.filter((c) => c.id !== list.class.id));
       }
@@ -396,11 +394,9 @@ function StudentActions({
   async function send(method: "PATCH" | "DELETE", body: unknown, message: string) {
     onError(null);
     setBusy(true);
-    const response = await api(studentPath, { method, body });
+    const response = await appApi(studentPath, { method, body });
     setBusy(false);
-    if (response.status === 401) {
-      goToLogin(`/classes/${list.class.id}`);
-    } else if (response.ok) {
+    if (response.ok) {
       setMode("idle");
       onChanged(message);
     } else {
@@ -529,7 +525,7 @@ function AddStudents({
     if (query.q) {
       params.set("q", query.q);
     }
-    api<StudentPage>(`/school/students?${params}`).then((response) => {
+    appApi<StudentPage>(`/school/students?${params}`).then((response) => {
       if (cancelled) {
         return;
       }
@@ -572,14 +568,13 @@ function AddStudents({
       return;
     }
     setPending(true);
-    const response = await api<ClassList>(classPath, {
+    const response = await appApi<ClassList>(classPath, {
       method: "POST",
       body: { student_ids: [...chosen] },
+      next: "/classes",
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin("/classes");
-    } else if (response.ok) {
+    if (response.ok) {
       const n = chosen.size;
       setChosen(new Set());
       setQuery((current) => ({ ...current, version: current.version + 1 }));

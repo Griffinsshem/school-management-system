@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { formatCalendarDate, type AcademicYear, type AcademicYearList } from "@/lib/academic-years";
 import {
   canSeeAttendance,
@@ -87,15 +87,13 @@ function ClassSummary({ classId, askedTerm }: { classId: string; askedTerm: numb
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      api<ClassList>(`/school/classes/${classId}/students`),
-      api<AcademicYearList>("/school/academic-years"),
+      appApi<ClassList>(`/school/classes/${classId}/students`),
+      appApi<AcademicYearList>("/school/academic-years"),
     ]).then(([list, years]) => {
       if (cancelled) {
         return;
       }
-      if (list.status === 401 || years.status === 401) {
-        goToLogin(here);
-      } else if (list.status === 404) {
+      if (list.status === 404) {
         setNotFound(true);
       } else if (!list.ok) {
         setError(withReference(list.error));
@@ -118,14 +116,12 @@ function ClassSummary({ classId, askedTerm }: { classId: string; askedTerm: numb
       return;
     }
     let cancelled = false;
-    api<TermSummary>(`/school/classes/${classId}/attendance?${new URLSearchParams({ term: String(term) })}`).then(
+    appApi<TermSummary>(`/school/classes/${classId}/attendance?${new URLSearchParams({ term: String(term) })}`).then(
       (response) => {
         if (cancelled) {
           return;
         }
-        if (response.status === 401) {
-          goToLogin(here);
-        } else if (response.status === 404) {
+        if (response.status === 404) {
           setNotFound(true);
         } else if (response.ok) {
           setSummary(response.data);

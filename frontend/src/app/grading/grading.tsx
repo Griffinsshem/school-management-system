@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, Notice, inlineButtonClass, inputClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { describeMarksError, hasAnyMarksAccess } from "@/lib/assessments";
 import { SCALE_NAMES, canManageGrading, type Band, type Grading } from "@/lib/grading";
 
@@ -47,13 +47,11 @@ function Scales({ schoolName, canManage }: { schoolName: string; canManage: bool
 
   useEffect(() => {
     let cancelled = false;
-    api<Grading>(GRADING).then((response) => {
+    appApi<Grading>(GRADING).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setGrading(response.data);
       } else {
         setError(withReference(response.error));
@@ -160,14 +158,12 @@ function Positions({
     event.preventDefault();
     setError(null);
     setPending(true);
-    const response = await api<Grading>(`${GRADING}/positions`, {
+    const response = await appApi<Grading>(`${GRADING}/positions`, {
       method: "PUT",
       body: { show_class_positions: checked },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(PATH);
-    } else if (response.ok) {
+    if (response.ok) {
       onSaved(
         response.data,
         response.data.show_class_positions
@@ -269,11 +265,9 @@ function KcseForm({
     }
     const boundaries = Object.fromEntries(grades.map((g) => [g, Number(values[g])]));
     setPending(true);
-    const response = await api<Grading>(`${GRADING}/kcse`, { method: "PUT", body: { boundaries } });
+    const response = await appApi<Grading>(`${GRADING}/kcse`, { method: "PUT", body: { boundaries } });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(PATH);
-    } else if (response.ok) {
+    if (response.ok) {
       onSaved(response.data);
     } else {
       setError(describeMarksError(response.status, response.error));

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   ErrorMessage,
   Notice,
@@ -12,7 +12,7 @@ import {
   labelClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import {
   EARLIEST_DATE,
   LATEST_DATE,
@@ -81,13 +81,11 @@ function Years({ schoolName, canManage }: { schoolName: string; canManage: boole
 
   useEffect(() => {
     let cancelled = false;
-    api<AcademicYearList>(YEARS).then((response) => {
+    appApi<AcademicYearList>(YEARS).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setList(response.data);
       } else {
         setError(withReference(response.error));
@@ -373,11 +371,7 @@ async function send(
   method: "POST" | "PATCH" | "PUT",
   body: unknown,
 ): Promise<{ year: AcademicYear } | { error: string } | null> {
-  const response = await api<{ academic_year: AcademicYear }>(path, { method, body });
-  if (response.status === 401) {
-    goToLogin(PATH);
-    return null;
-  }
+  const response = await appApi<{ academic_year: AcademicYear }>(path, { method, body });
   return response.ok ? { year: response.data.academic_year } : { error: describeError(response.status, response.error) };
 }
 

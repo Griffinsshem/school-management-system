@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import {
   canSeeFees,
   describeBalance,
@@ -16,7 +16,6 @@ import {
   formatReceiptNumber,
   methodLabel,
   receiptPath,
-  statementPath,
   termLabel,
   type Statement,
   type StatementEntry,
@@ -48,13 +47,11 @@ function StatementView({ studentId }: { studentId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<Statement>(`/school/fees/students/${studentId}/statement`).then((response) => {
+    appApi<Statement>(`/school/fees/students/${studentId}/statement`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(statementPath(studentId));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setStatement(response.data);

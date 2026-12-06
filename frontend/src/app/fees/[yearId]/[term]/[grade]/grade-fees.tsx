@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, Notice, inlineButtonClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import {
   MAX_FEE_ITEMS,
   MAX_FEE_ITEM_NAME,
@@ -52,7 +52,6 @@ function Content({ me, yearId, term, grade }: { me: Me; yearId: string; term: nu
 
 function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: string }) {
   const path = `/school/fees/years/${yearId}/terms/${term}/grades/${grade}`;
-  const here = `/fees/${yearId}/${term}/${grade}`;
   const [data, setData] = useState<GradeFees | null>(null);
   const [notFound, setNotFound] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,13 +61,11 @@ function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: s
 
   useEffect(() => {
     let cancelled = false;
-    api<GradeFees>(path).then((response) => {
+    appApi<GradeFees>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(here);
-      } else if (!response.ok && response.status === 404) {
+      if (!response.ok && response.status === 404) {
         setNotFound(response.error.message);
       } else if (response.ok) {
         setData(response.data);
@@ -79,7 +76,7 @@ function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: s
     return () => {
       cancelled = true;
     };
-  }, [path, here]);
+  }, [path]);
 
   if (notFound) {
     return (
@@ -129,7 +126,6 @@ function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: s
         {editable ? (
           <StructureEditor
             path={path}
-            here={here}
             structure={structure}
             onDirty={setEditing}
             onSaved={(next) => updated(next, "Fee structure saved.")}
@@ -152,7 +148,6 @@ function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: s
         <PayBy
           key={structure.due_on ?? "none"}
           path={path}
-          here={here}
           data={data}
           onSaved={(next, removed) => updated(next, removed ? "Pay-by date removed." : "Pay-by date saved.")}
         />
@@ -161,7 +156,6 @@ function Grade({ yearId, term, grade }: { yearId: string; term: number; grade: s
       {data.can_manage && structure && structure.items.length > 0 && data.not_billed.length > 0 && (
         <IssueBills
           path={path}
-          here={here}
           data={data}
           editing={editing}
           onIssued={(next) =>
@@ -245,13 +239,11 @@ function sameRows(a: Row[], b: Row[]): boolean {
 
 function StructureEditor({
   path,
-  here,
   structure,
   onDirty,
   onSaved,
 }: {
   path: string;
-  here: string;
   structure: Structure | null;
   onDirty: (dirty: boolean) => void;
   onSaved: (next: GradeFees) => void;
@@ -298,11 +290,9 @@ function StructureEditor({
       return;
     }
     setPending(true);
-    const response = await api<GradeFees>(path, { method: "PUT", body: { items } });
+    const response = await appApi<GradeFees>(path, { method: "PUT", body: { items } });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(here);
-    } else if (response.ok) {
+    if (response.ok) {
       const next = rowsFrom(response.data.structure);
       setSaved(next);
       setRows(next);
@@ -398,12 +388,10 @@ function StructureEditor({
 // students owing.
 function PayBy({
   path,
-  here,
   data,
   onSaved,
 }: {
   path: string;
-  here: string;
   data: GradeFees;
   onSaved: (next: GradeFees, removed: boolean) => void;
 }) {
@@ -434,11 +422,9 @@ function PayBy({
       return;
     }
     setPending(true);
-    const response = await api<GradeFees>(`${path}/due-date`, { method: "PUT", body: { due_on: dueOn } });
+    const response = await appApi<GradeFees>(`${path}/due-date`, { method: "PUT", body: { due_on: dueOn } });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(here);
-    } else if (response.ok) {
+    if (response.ok) {
       onSaved(response.data, dueOn === null);
     } else {
       setError(describeFeesError(response.status, response.error));
@@ -498,13 +484,11 @@ function PayBy({
 
 function IssueBills({
   path,
-  here,
   data,
   editing,
   onIssued,
 }: {
   path: string;
-  here: string;
   data: GradeFees;
   editing: boolean;
   onIssued: (next: IssueResult) => void;
@@ -519,12 +503,10 @@ function IssueBills({
   async function issue() {
     setError(null);
     setPending(true);
-    const response = await api<IssueResult>(`${path}/issue`, { method: "POST" });
+    const response = await appApi<IssueResult>(`${path}/issue`, { method: "POST" });
     setPending(false);
     setConfirming(false);
-    if (response.status === 401) {
-      goToLogin(here);
-    } else if (response.ok) {
+    if (response.ok) {
       onIssued(response.data);
     } else {
       setError(describeFeesError(response.status, response.error));

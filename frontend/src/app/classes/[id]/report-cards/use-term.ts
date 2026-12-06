@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api } from "@/lib/api";
+import { appApi } from "@/lib/api";
 import type { AcademicYearList } from "@/lib/academic-years";
 
 // The term to show: the one in the address, or else today's term (Term 1
@@ -18,7 +18,7 @@ export function useTerm(): [number | null, (term: number) => void] {
       return;
     }
     let cancelled = false;
-    api<AcademicYearList>("/school/academic-years").then((response) => {
+    appApi<AcademicYearList>("/school/academic-years").then((response) => {
       if (!cancelled) {
         setTerm(response.ok ? (response.data.current.term_number ?? 1) : 1);
       }

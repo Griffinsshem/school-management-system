@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
-import { canSeeFees, gradeBillsPrintPath, gradeFeesPath, termLabel, type GradeBillsToPrint } from "@/lib/fees";
+import { appApi, withReference, type Me } from "@/lib/api";
+import { canSeeFees, gradeFeesPath, termLabel, type GradeBillsToPrint } from "@/lib/fees";
 
 import { NoFeesAccess } from "../../../../fees";
 import { PrintedBillView } from "../../../../printed-bill";
@@ -39,14 +39,12 @@ function GradePrintView({ yearId, term, grade }: { yearId: string; term: number;
 
   useEffect(() => {
     let cancelled = false;
-    api<GradeBillsToPrint>(`/school/fees/years/${yearId}/terms/${term}/grades/${grade}/bills/print`).then(
+    appApi<GradeBillsToPrint>(`/school/fees/years/${yearId}/terms/${term}/grades/${grade}/bills/print`).then(
       (response) => {
         if (cancelled) {
           return;
         }
-        if (response.status === 401) {
-          goToLogin(gradeBillsPrintPath(yearId, term, grade));
-        } else if (response.status === 404) {
+        if (response.status === 404) {
           setNotFound(true);
         } else if (response.ok) {
           setData(response.data);

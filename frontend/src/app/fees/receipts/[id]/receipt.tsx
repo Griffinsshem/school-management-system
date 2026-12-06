@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import {
   billPath,
   canSeeFees,
@@ -16,7 +16,6 @@ import {
   formatKes,
   formatReceiptNumber,
   methodLabel,
-  receiptPath,
   type Receipt,
 } from "@/lib/fees";
 
@@ -46,13 +45,11 @@ function ReceiptView({ paymentId }: { paymentId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<Receipt>(`/school/fees/payments/${paymentId}`).then((response) => {
+    appApi<Receipt>(`/school/fees/payments/${paymentId}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(receiptPath(paymentId));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setReceipt(response.data);
