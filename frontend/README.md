@@ -236,9 +236,17 @@ See `.env.example`. Never put secrets in variables starting with
 - Pages that need a login are wrapped in `src/components/app-shell.tsx`
   (login check, header, navigation, log out). Add new ones to the
   `matcher` in `src/proxy.ts` too.
+- Pages that need a login call the API with `appApi` from `src/lib/api.ts`,
+  never `api`: when the session has ended (401) it sends the person to the
+  login page and its promise never settles, so pages have no 401 handling
+  of their own. After logging in they come back to the address they were
+  on, or to `next` when a request passes one (`appApi(path, { next })`).
+  Only the login, invitation and password pages use `api`, because a 401
+  there is an answer to show (a wrong password).
 - Next.js keeps recently visited pages hidden in the tab. Never leave a
   password in a form after it is used, and leave the logged-in area with a
-  full page load (`goToLogin`), not client-side navigation.
+  full page load (`goToLogin` in `src/lib/session.ts`), not client-side
+  navigation.
 - Pages where typed work could be lost (the register, mark sheets, report
   card comments) call `useUnsavedChanges(dirty, discard)` from
   `src/lib/unsaved-changes.ts` (D8). While anything is unsaved, links inside

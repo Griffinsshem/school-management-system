@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin, menuLinks } from "@/components/app-shell";
+import { AppShell, menuLinks } from "@/components/app-shell";
 import {
   ErrorMessage,
   inlineButtonClass,
@@ -11,7 +11,7 @@ import {
   labelClass,
 } from "@/components/ui";
 import { hasAnyMarksAccess } from "@/lib/assessments";
-import { api, withReference, type Me, type School } from "@/lib/api";
+import { appApi, withReference, type Me, type School } from "@/lib/api";
 import { permissionLabel, roleLabel } from "@/lib/labels";
 
 function uniqueSchools(me: Me): School[] {
@@ -30,15 +30,13 @@ function HomeContent({ me, setMe }: { me: Me; setMe: (me: Me) => void }) {
   async function chooseSchool(schoolId: string) {
     setError(null);
     setPending(true);
-    const result = await api<Me>("/auth/active-school", {
+    const result = await appApi<Me>("/auth/active-school", {
       method: "POST",
       body: { school_id: schoolId },
     });
     setPending(false);
     if (result.ok) {
       setMe(result.data);
-    } else if (result.status === 401) {
-      goToLogin("/");
     } else {
       setError(withReference(result.error));
     }

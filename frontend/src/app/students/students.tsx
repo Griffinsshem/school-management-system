@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   dangerButtonClass,
   ErrorMessage,
@@ -13,7 +13,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import {
   MAX_ADMISSION_NUMBER,
   MAX_NAME,
@@ -92,12 +92,8 @@ function StudentsList({ schoolName, canManage }: { schoolName: string; canManage
     if (query.q) {
       params.set("q", query.q);
     }
-    api<StudentPage>(`/school/students?${params}`).then((response) => {
+    appApi<StudentPage>(`/school/students?${params}`).then((response) => {
       if (cancelled) {
-        return;
-      }
-      if (response.status === 401) {
-        goToLogin(PATH);
         return;
       }
       setLoading(false);
@@ -151,16 +147,12 @@ function StudentsList({ schoolName, canManage }: { schoolName: string; canManage
 
   async function deactivate(student: Student) {
     setBusy(true);
-    const response = await api<{ student: Student }>(
+    const response = await appApi<{ student: Student }>(
       `/school/students/${student.id}/deactivate`,
       { method: "POST" },
     );
     setBusy(false);
     setConfirmingId(null);
-    if (response.status === 401) {
-      goToLogin(PATH);
-      return;
-    }
     if (response.ok) {
       setNotice(`${student.full_name} (${student.admission_number}) is now inactive.`);
     } else {
@@ -423,15 +415,11 @@ function StudentForm({
     }
 
     setPending(true);
-    const response = await api<{ student: Student }>(
+    const response = await appApi<{ student: Student }>(
       student ? `/school/students/${student.id}` : "/school/students",
       { method: student ? "PATCH" : "POST", body },
     );
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(PATH);
-      return;
-    }
     if (response.ok) {
       const saved = response.data.student;
       onSaved(

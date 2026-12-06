@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   dangerButtonClass,
   ErrorMessage,
@@ -14,7 +14,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import {
   MAX_GUARDIAN_EMAIL,
   MAX_GUARDIAN_NAME,
@@ -99,13 +99,11 @@ function StudentView({
 
   useEffect(() => {
     let cancelled = false;
-    api<{ student: Student }>(`/school/students/${studentId}`).then((response) => {
+    appApi<{ student: Student }>(`/school/students/${studentId}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/students/${studentId}`);
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setStudent(response.data.student);
@@ -166,13 +164,11 @@ function Fees({ studentId }: { studentId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<StudentBills>(`/school/students/${studentId}/bills`).then((response) => {
+    appApi<StudentBills>(`/school/students/${studentId}/bills`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/students/${studentId}`);
-      } else if (response.ok) {
+      if (response.ok) {
         setData(response.data);
       } else {
         setError(withReference(response.error));
@@ -232,13 +228,11 @@ function Guardians({ studentId, canManage }: { studentId: string; canManage: boo
 
   useEffect(() => {
     let cancelled = false;
-    api<StudentGuardians>(path).then((response) => {
+    appApi<StudentGuardians>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/students/${studentId}`);
-      } else if (response.ok) {
+      if (response.ok) {
         setData(response.data);
       } else {
         setError(withReference(response.error));
@@ -265,11 +259,9 @@ function Guardians({ studentId, canManage }: { studentId: string; canManage: boo
   async function send(method: "PATCH" | "DELETE", guardian: LinkedGuardian, body: unknown, message: string) {
     setError(null);
     setBusy(true);
-    const response = await api(`${path}/${guardian.id}`, { method, body });
+    const response = await appApi(`${path}/${guardian.id}`, { method, body });
     setBusy(false);
-    if (response.status === 401) {
-      goToLogin(`/students/${studentId}`);
-    } else if (response.ok) {
+    if (response.ok) {
       changed(message);
     } else {
       setError(describeError(response.status, response.error));
@@ -485,14 +477,12 @@ function AddGuardian({
       return;
     }
     setPending(true);
-    const response = await api<{ guardian: FoundGuardian }>("/school/guardians/lookup", {
+    const response = await appApi<{ guardian: FoundGuardian }>("/school/guardians/lookup", {
       method: "POST",
       body: { phone },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(`/students/${student.id}`);
-    } else if (response.ok) {
+    if (response.ok) {
       setFound(response.data.guardian);
       setStep("found");
     } else if (response.status === 404) {
@@ -514,11 +504,9 @@ function AddGuardian({
         ? { guardian_id: found.id, relationship, is_primary: primary }
         : { full_name: fullName, phone, email: email.trim() || null, relationship, is_primary: primary };
     setPending(true);
-    const response = await api(step === "found" ? `${path}/link` : path, { method: "POST", body });
+    const response = await appApi(step === "found" ? `${path}/link` : path, { method: "POST", body });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(`/students/${student.id}`);
-    } else if (response.ok) {
+    if (response.ok) {
       const name = step === "found" && found ? found.full_name : fullName.trim();
       onDone(`Added ${name} as a guardian of ${student.full_name}.`);
     } else {
@@ -683,19 +671,15 @@ function EditGuardian({
     }
     setPending(true);
     if (Object.keys(details).length > 0) {
-      const response = await api(`/school/guardians/${guardian.id}`, { method: "PATCH", body: details });
+      const response = await appApi(`/school/guardians/${guardian.id}`, { method: "PATCH", body: details });
       if (!response.ok) {
         setPending(false);
-        if (response.status === 401) {
-          goToLogin(window.location.pathname);
-        } else {
-          setError(describeError(response.status, response.error));
-        }
+        setError(describeError(response.status, response.error));
         return;
       }
     }
     if (relationship && relationship !== guardian.relationship) {
-      const response = await api(`${path}/${guardian.id}`, { method: "PATCH", body: { relationship } });
+      const response = await appApi(`${path}/${guardian.id}`, { method: "PATCH", body: { relationship } });
       if (!response.ok) {
         setPending(false);
         setError(describeError(response.status, response.error));

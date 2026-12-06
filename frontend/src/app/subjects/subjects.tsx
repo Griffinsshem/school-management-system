@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   ErrorMessage,
   Notice,
@@ -12,7 +12,7 @@ import {
   labelClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import {
   KCSE_CATEGORY_LABELS,
   MAX_SUBJECT_CODE,
@@ -80,13 +80,11 @@ function SubjectsPage({ schoolName, canManage }: { schoolName: string; canManage
 
   useEffect(() => {
     let cancelled = false;
-    api<{ subjects: Subject[] }>(SUBJECTS).then((response) => {
+    appApi<{ subjects: Subject[] }>(SUBJECTS).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setSubjects(response.data.subjects);
       } else {
         setError(withReference(response.error));
@@ -284,14 +282,12 @@ function SubjectForm({
       body = { name, code: code.trim() || null };
     }
     setPending(true);
-    const response = await api<{ subject: Subject }>(subject ? `${SUBJECTS}/${subject.id}` : SUBJECTS, {
+    const response = await appApi<{ subject: Subject }>(subject ? `${SUBJECTS}/${subject.id}` : SUBJECTS, {
       method: subject ? "PATCH" : "POST",
       body,
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(PATH);
-    } else if (response.ok) {
+    if (response.ok) {
       onSaved(subject ? `Saved ${response.data.subject.name}.` : `Added ${response.data.subject.name}.`);
     } else {
       setError(describeError(response.status, response.error));

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { goToLogin } from "@/components/app-shell";
 import {
   dangerButtonClass,
   ErrorMessage,
@@ -13,7 +12,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody } from "@/lib/api";
 import { subjectMarksPath } from "@/lib/assessments";
 import type { Member } from "@/lib/people";
 import type { ClassSubject, ClassSubjects, Subject } from "@/lib/subjects";
@@ -52,13 +51,11 @@ export function ClassSubjectsSection({
 
   useEffect(() => {
     let cancelled = false;
-    api<ClassSubjects>(path).then((response) => {
+    appApi<ClassSubjects>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/classes/${classId}`);
-      } else if (response.ok) {
+      if (response.ok) {
         setTaken(response.data.subjects);
       } else {
         setError(withReference(response.error));
@@ -75,12 +72,12 @@ export function ClassSubjectsSection({
       return;
     }
     let cancelled = false;
-    api<{ subjects: Subject[] }>("/school/subjects").then((response) => {
+    appApi<{ subjects: Subject[] }>("/school/subjects").then((response) => {
       if (!cancelled && response.ok) {
         setAllSubjects(response.data.subjects);
       }
     });
-    api<{ members: Member[] }>("/school/members").then((response) => {
+    appApi<{ members: Member[] }>("/school/members").then((response) => {
       if (!cancelled && response.ok) {
         setTeachers(
           response.data.members
@@ -99,12 +96,8 @@ export function ClassSubjectsSection({
     setError(null);
     setNotice(null);
     setPending(true);
-    const response = await api<ClassSubjects>(url, { method, body });
+    const response = await appApi<ClassSubjects>(url, { method, body });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(`/classes/${classId}`);
-      return false;
-    }
     if (!response.ok) {
       setError(describeError(response.status, response.error));
       return false;

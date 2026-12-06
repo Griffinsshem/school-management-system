@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, Notice, inlineButtonClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { formatCalendarDate } from "@/lib/academic-years";
 import {
   MAX_ASSESSMENT_NAME,
@@ -62,13 +62,11 @@ function Assessments({ classId, subjectId }: { classId: string; subjectId: strin
 
   useEffect(() => {
     let cancelled = false;
-    api<AssessmentList>(path).then((response) => {
+    appApi<AssessmentList>(path).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(subjectMarksPath(classId, subjectId));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setList(response.data);
@@ -298,14 +296,13 @@ function AddAssessment({
       return;
     }
     setPending(true);
-    const response = await api<{ assessment: Assessment }>(path, {
+    const response = await appApi<{ assessment: Assessment }>(path, {
       method: "POST",
       body: { term: term.number, name, max_score: max, held_on: heldOn, weight: parsedWeight },
+      next: "/classes",
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin("/classes");
-    } else if (response.ok) {
+    if (response.ok) {
       onAdded(response.data.assessment.name);
     } else {
       setError(describeMarksError(response.status, response.error));

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import type { AcademicYearList } from "@/lib/academic-years";
 import {
   canSeeAttendance,
@@ -68,7 +68,7 @@ async function schoolDay(date: string): Promise<Day | { status: number; message:
   if (date > kenyaToday()) {
     return FUTURE;
   }
-  const response = await api<Overview>(`/school/attendance?${new URLSearchParams({ date })}`);
+  const response = await appApi<Overview>(`/school/attendance?${new URLSearchParams({ date })}`);
   if (!response.ok) {
     return { status: response.status, message: withReference(response.error) };
   }
@@ -94,7 +94,7 @@ async function teacherDay(date: string): Promise<Day | { status: number; message
   if (date > kenyaToday()) {
     return FUTURE;
   }
-  const years = await api<AcademicYearList>("/school/academic-years");
+  const years = await appApi<AcademicYearList>("/school/academic-years");
   if (!years.ok) {
     return { status: years.status, message: withReference(years.error) };
   }
@@ -103,7 +103,7 @@ async function teacherDay(date: string): Promise<Day | { status: number; message
     return { rows: [], note: `No school year covers ${formatDay(date)}.` };
   }
   const inTerm = year.terms.some((t) => t.starts_on <= date && date <= t.ends_on);
-  const classes = await api<ClassList>(`/school/classes?${new URLSearchParams({ academic_year_id: year.id })}`);
+  const classes = await appApi<ClassList>(`/school/classes?${new URLSearchParams({ academic_year_id: year.id })}`);
   if (!classes.ok) {
     return { status: classes.status, message: withReference(classes.error) };
   }
@@ -116,7 +116,7 @@ async function teacherDay(date: string): Promise<Day | { status: number; message
       if (!inTerm) {
         return row;
       }
-      const register = await api<Register>(`/school/classes/${c.id}/attendance/${date}`);
+      const register = await appApi<Register>(`/school/classes/${c.id}/attendance/${date}`);
       if (register.ok && register.data.taken) {
         row.taken = true;
         for (const mark of register.data.marks) {
@@ -147,8 +147,6 @@ function DayPage({ schoolName, date, everyClass }: { schoolName: string; date: s
       }
       if ("rows" in result) {
         setDay(result);
-      } else if (result.status === 401) {
-        goToLogin(date === today ? PATH : `${PATH}?${new URLSearchParams({ date })}`);
       } else {
         setError(result.message);
       }

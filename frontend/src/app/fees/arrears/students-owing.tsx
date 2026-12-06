@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import {
   arrearsPath,
   canSeeFees,
@@ -93,13 +93,11 @@ function OwingView({ filters, order }: { filters: Filters; order: Filters["order
 
   useEffect(() => {
     let cancelled = false;
-    api<StudentsOwing>(query).then((response) => {
+    appApi<StudentsOwing>(query).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(address);
-      } else if (response.ok) {
+      if (response.ok) {
         setData(response.data);
       } else if (response.status === 422) {
         setError(`${describeFeesError(response.status, response.error)} Clear the filters to see everyone owing.`);

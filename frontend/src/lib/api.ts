@@ -2,6 +2,8 @@
 // so the login cookie is first-party and is sent automatically. JavaScript
 // never sees the cookie: it is HttpOnly.
 
+import { currentAddress, goToLogin } from "@/lib/session";
+
 export type School = {
   id: string;
   name: string;
@@ -46,10 +48,15 @@ const UNEXPECTED_ERROR: ApiErrorBody = {
   message: "Something went wrong. Please try again.",
 };
 
-export async function api<T>(
-  path: string,
-  options: { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown } = {},
-): Promise<ApiResult<T>> {
+export type ApiOptions = {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+};
+
+// A request to the API. Use `appApi` on pages behind the login; this one is
+// for the login, invitation and password pages, where a 401 is an answer to
+// show (a wrong password) rather than an ended session.
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiResult<T>> {
   const hasBody = options.body !== undefined;
   let response: Response;
   try {
@@ -83,6 +90,23 @@ export async function api<T>(
     error,
     retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
   };
+}
+
+// A request from a page behind the login. When the session has ended (401),
+// the person is sent to the login page and the promise never settles: the
+// browser is leaving, so the page has nothing more to do and no 401 handling
+// of its own. After logging in they come back to `next`, by default the
+// address they are on now.
+export async function appApi<T>(
+  path: string,
+  { next, ...options }: ApiOptions & { next?: string } = {},
+): Promise<ApiResult<T>> {
+  const result = await api<T>(path, options);
+  if (result.status === 401) {
+    goToLogin(next ?? currentAddress());
+    return new Promise<never>(() => {});
+  }
+  return result;
 }
 
 // For messages the person may need to quote to support.

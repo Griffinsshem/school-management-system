@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import type { AcademicYearList } from "@/lib/academic-years";
 import {
   classMarksPath,
@@ -61,7 +61,7 @@ function Overview({ classId }: { classId: string }) {
       return;
     }
     let cancelled = false;
-    api<AcademicYearList>("/school/academic-years").then((response) => {
+    appApi<AcademicYearList>("/school/academic-years").then((response) => {
       if (!cancelled) {
         setTerm(response.ok ? (response.data.current.term_number ?? 1) : 1);
       }
@@ -76,14 +76,12 @@ function Overview({ classId }: { classId: string }) {
       return;
     }
     let cancelled = false;
-    api<ClassMarks>(`/school/classes/${classId}/marks?${new URLSearchParams({ term: String(term) })}`).then(
+    appApi<ClassMarks>(`/school/classes/${classId}/marks?${new URLSearchParams({ term: String(term) })}`).then(
       (response) => {
         if (cancelled) {
           return;
         }
-        if (response.status === 401) {
-          goToLogin(classMarksPath(classId, term));
-        } else if (response.status === 404) {
+        if (response.status === 404) {
           setNotFound(true);
         } else if (response.ok) {
           setError(null);

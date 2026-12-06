@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   buttonClass,
   dangerButtonClass,
@@ -15,7 +15,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { ROLES, formatDate, invitationStatusLabel, roleLabel } from "@/lib/labels";
 import type { InvitationSummary, Member } from "@/lib/people";
 
@@ -69,13 +69,9 @@ function PeopleLists({ me }: { me: Me }) {
 
   const load = useCallback(async (): Promise<Lists | string | null> => {
     const [members, invitations] = await Promise.all([
-      api<{ members: Member[] }>("/school/members"),
-      api<{ invitations: InvitationSummary[] }>("/school/invitations"),
+      appApi<{ members: Member[] }>("/school/members"),
+      appApi<{ invitations: InvitationSummary[] }>("/school/invitations"),
     ]);
-    if (members.status === 401 || invitations.status === 401) {
-      goToLogin(PATH);
-      return null;
-    }
     if (!members.ok) {
       return withReference(members.error);
     }
@@ -119,13 +115,9 @@ function PeopleLists({ me }: { me: Me }) {
 
   async function removeMember(member: Member) {
     setBusy(true);
-    const result = await api(`/school/members/${member.id}/deactivate`, { method: "POST" });
+    const result = await appApi(`/school/members/${member.id}/deactivate`, { method: "POST" });
     setBusy(false);
     setConfirming(null);
-    if (result.status === 401) {
-      goToLogin(PATH);
-      return;
-    }
     if (!result.ok) {
       setError(withReference(result.error));
     } else if (member.user.id === me.user.id) {
@@ -140,13 +132,9 @@ function PeopleLists({ me }: { me: Me }) {
 
   async function withdrawInvitation(invitation: InvitationSummary) {
     setBusy(true);
-    const result = await api(`/school/invitations/${invitation.id}/revoke`, { method: "POST" });
+    const result = await appApi(`/school/invitations/${invitation.id}/revoke`, { method: "POST" });
     setBusy(false);
     setConfirming(null);
-    if (result.status === 401) {
-      goToLogin(PATH);
-      return;
-    }
     if (result.ok) {
       setNotice(`The invitation for ${invitation.email} was withdrawn. Its link no longer works.`);
     } else {
@@ -205,7 +193,7 @@ function InviteSection({ schoolName, onInvited }: { schoolName: string; onInvite
     setError(null);
     setCreated(null);
     setPending(true);
-    const result = await api<{ invitation: { email: string; role: string }; accept_url: string }>(
+    const result = await appApi<{ invitation: { email: string; role: string }; accept_url: string }>(
       "/school/invitations",
       { method: "POST", body: { email, role } },
     );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   ErrorMessage,
   Notice,
@@ -12,7 +12,7 @@ import {
   labelClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type ApiErrorBody, type Me } from "@/lib/api";
+import { appApi, withReference, type ApiErrorBody, type Me } from "@/lib/api";
 import type { AcademicYearList } from "@/lib/academic-years";
 import {
   MAX_STREAM,
@@ -99,13 +99,11 @@ function ClassesPage({
 
   useEffect(() => {
     let cancelled = false;
-    api<AcademicYearList>("/school/academic-years").then((response) => {
+    appApi<AcademicYearList>("/school/academic-years").then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setYears(response.data);
         setYearId(defaultYearId(response.data));
       } else {
@@ -190,13 +188,11 @@ function YearClasses({
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams({ academic_year_id: yearId });
-    api<ClassList>(`${CLASSES}?${params}`).then((response) => {
+    appApi<ClassList>(`${CLASSES}?${params}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setList(response.data);
       } else {
         setError(withReference(response.error));
@@ -213,7 +209,7 @@ function YearClasses({
       return;
     }
     let cancelled = false;
-    api<{ members: Member[] }>("/school/members").then((response) => {
+    appApi<{ members: Member[] }>("/school/members").then((response) => {
       if (!cancelled && response.ok) {
         setTeachers(response.data.members.filter((m) => m.role === "teacher" && m.is_active));
       }
@@ -450,11 +446,7 @@ async function sendClass(
   method: "POST" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<{ schoolClass: SchoolClass } | { error: string } | null> {
-  const response = await api<{ class: SchoolClass }>(path, { method, body });
-  if (response.status === 401) {
-    goToLogin(PATH);
-    return null;
-  }
+  const response = await appApi<{ class: SchoolClass }>(path, { method, body });
   return response.ok
     ? { schoolClass: response.data.class }
     : { error: describeError(response.status, response.error) };

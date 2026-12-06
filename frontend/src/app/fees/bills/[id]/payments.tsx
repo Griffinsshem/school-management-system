@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { goToLogin } from "@/components/app-shell";
 import {
   ErrorMessage,
   dangerButtonClass,
@@ -32,7 +31,7 @@ import {
   type Payment,
   type PaymentMethod,
 } from "@/lib/fees";
-import { api } from "@/lib/api";
+import { appApi } from "@/lib/api";
 import { isDate, kenyaToday } from "@/lib/attendance";
 import { useUnsavedChanges } from "@/lib/unsaved-changes";
 
@@ -157,7 +156,6 @@ function PaymentRow({
         <tr>
           <td colSpan={4} className={tdClass}>
             <CancelPayment
-              bill={bill}
               payment={payment}
               onDone={(next) => {
                 setCancelling(false);
@@ -174,11 +172,9 @@ function PaymentRow({
 }
 
 function CancelPayment({
-  bill,
   payment,
   onDone,
 }: {
-  bill: Bill;
   payment: Payment;
   onDone: (next: Bill | null) => void;
 }) {
@@ -200,14 +196,12 @@ function CancelPayment({
       return;
     }
     setPending(true);
-    const response = await api<Bill>(`/school/fees/payments/${payment.id}/cancellation`, {
+    const response = await appApi<Bill>(`/school/fees/payments/${payment.id}/cancellation`, {
       method: "POST",
       body: { reason: reason.trim() },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(billPath(bill.id));
-    } else if (response.ok) {
+    if (response.ok) {
       setReason("");
       onDone(response.data);
     } else {
@@ -304,7 +298,7 @@ function RecordPayment({
       return;
     }
     setPending(true);
-    const response = await api<{ payment: Payment; bill: Bill }>(`/school/fees/bills/${bill.id}/payments`, {
+    const response = await appApi<{ payment: Payment; bill: Bill }>(`/school/fees/bills/${bill.id}/payments`, {
       method: "POST",
       body: {
         amount_kes: value,
@@ -315,9 +309,7 @@ function RecordPayment({
       },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(billPath(bill.id));
-    } else if (response.ok) {
+    if (response.ok) {
       clear();
       const { payment } = response.data;
       onChanged(

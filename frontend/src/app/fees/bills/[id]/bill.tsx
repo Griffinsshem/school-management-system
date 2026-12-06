@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, Notice, inlineButtonClass, inputClass, labelClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import {
   MAX_ADJUSTMENT_REASON,
   billPath,
@@ -61,13 +61,11 @@ function BillView({ billId }: { billId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<Bill>(`/school/fees/bills/${billId}`).then((response) => {
+    appApi<Bill>(`/school/fees/bills/${billId}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(billPath(billId));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setBill(response.data);
@@ -295,14 +293,12 @@ function AddOptionalItem({ bill, onAdded }: { bill: Bill; onAdded: (next: Bill, 
       return;
     }
     setPending(true);
-    const response = await api<Bill>(`/school/fees/bills/${bill.id}/items`, {
+    const response = await appApi<Bill>(`/school/fees/bills/${bill.id}/items`, {
       method: "POST",
       body: { fee_item_id: item.id },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(billPath(bill.id));
-    } else if (response.ok) {
+    if (response.ok) {
       setChosen("");
       onAdded(response.data, item.name);
     } else {
@@ -375,14 +371,12 @@ function AddAdjustment({ bill, onAdded }: { bill: Bill; onAdded: (next: Bill) =>
       return;
     }
     setPending(true);
-    const response = await api<Bill>(`/school/fees/bills/${bill.id}/adjustments`, {
+    const response = await appApi<Bill>(`/school/fees/bills/${bill.id}/adjustments`, {
       method: "POST",
       body: { amount_kes: value, reason: reason.trim() },
     });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin(billPath(bill.id));
-    } else if (response.ok) {
+    if (response.ok) {
       setAmount("");
       setReason("");
       onAdded(response.data);

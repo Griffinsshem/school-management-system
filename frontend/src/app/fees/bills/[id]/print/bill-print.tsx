@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
-import { billPath, billPrintPath, canSeeFees, type Bill } from "@/lib/fees";
+import { appApi, withReference, type Me } from "@/lib/api";
+import { billPath, canSeeFees, type Bill } from "@/lib/fees";
 
 import { NoFeesAccess } from "../../../fees";
 import { PrintedBillView } from "../../../printed-bill";
@@ -35,13 +35,11 @@ function BillPrintView({ billId }: { billId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<Bill>(`/school/fees/bills/${billId}`).then((response) => {
+    appApi<Bill>(`/school/fees/bills/${billId}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(billPrintPath(billId));
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setBill(response.data);

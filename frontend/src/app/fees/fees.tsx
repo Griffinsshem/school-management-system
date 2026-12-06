@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import type { AcademicYear, AcademicYearList } from "@/lib/academic-years";
 import {
   arrearsPath,
@@ -60,13 +60,11 @@ function TermPicker() {
 
   useEffect(() => {
     let cancelled = false;
-    api<AcademicYearList>("/school/academic-years").then((response) => {
+    appApi<AcademicYearList>("/school/academic-years").then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(PATH);
-      } else if (response.ok) {
+      if (response.ok) {
         setList(response.data);
       } else {
         setError(withReference(response.error));
@@ -171,13 +169,11 @@ function TermTable({ yearId, term }: { yearId: string; term: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<TermFees>(`/school/fees/years/${yearId}/terms/${term}`).then((response) => {
+    appApi<TermFees>(`/school/fees/years/${yearId}/terms/${term}`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(feesPath(yearId, term));
-      } else if (response.ok) {
+      if (response.ok) {
         setData(response.data);
       } else {
         setError(withReference(response.error));

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { AppShell, goToLogin } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
 import {
   dangerButtonClass,
   ErrorMessage,
@@ -14,7 +14,7 @@ import {
   Notice,
   secondaryButtonClass,
 } from "@/components/ui";
-import { api, withReference, type Me } from "@/lib/api";
+import { appApi, withReference, type Me } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/unsaved-changes";
 import { formatCalendarDate } from "@/lib/academic-years";
 import {
@@ -72,13 +72,11 @@ function Sheet({ assessmentId }: { assessmentId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    api<MarkSheet>(`${path}/marks`).then((response) => {
+    appApi<MarkSheet>(`${path}/marks`).then((response) => {
       if (cancelled) {
         return;
       }
-      if (response.status === 401) {
-        goToLogin(`/assessments/${assessmentId}`);
-      } else if (response.status === 404) {
+      if (response.status === 404) {
         setNotFound(true);
       } else if (response.ok) {
         setSheet(response.data);
@@ -117,11 +115,9 @@ function Sheet({ assessmentId }: { assessmentId: string }) {
     setError(null);
     setNotice(null);
     setBusy(true);
-    const response = await api<MarkSheet>(`${path}/${lock ? "lock" : "unlock"}`, { method: "POST" });
+    const response = await appApi<MarkSheet>(`${path}/${lock ? "lock" : "unlock"}`, { method: "POST" });
     setBusy(false);
-    if (response.status === 401) {
-      goToLogin(`/assessments/${assessmentId}`);
-    } else if (response.ok) {
+    if (response.ok) {
       setSheet(response.data);
       setNotice(lock ? "Locked: only school administrators can change these marks now." : "Unlocked.");
     } else {
@@ -132,11 +128,9 @@ function Sheet({ assessmentId }: { assessmentId: string }) {
   async function remove() {
     setError(null);
     setBusy(true);
-    const response = await api(path, { method: "DELETE" });
+    const response = await appApi(path, { method: "DELETE" });
     setBusy(false);
-    if (response.status === 401) {
-      goToLogin(`/assessments/${assessmentId}`);
-    } else if (response.ok) {
+    if (response.ok) {
       router.push(back);
     } else {
       setError(describeMarksError(response.status, response.error));
@@ -309,11 +303,13 @@ function MarksForm({
       return;
     }
     setPending(true);
-    const response = await api<MarkSheet>(`${path}/marks`, { method: "PUT", body: { marks } });
+    const response = await appApi<MarkSheet>(`${path}/marks`, {
+      method: "PUT",
+      body: { marks },
+      next: "/classes",
+    });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin("/classes");
-    } else if (response.ok) {
+    if (response.ok) {
       setRows(initialRows(response.data.students));
       onSaved(response.data, true);
     } else {
@@ -485,11 +481,9 @@ function DetailsForm({
       return;
     }
     setPending(true);
-    const response = await api(path, { method: "PATCH", body });
+    const response = await appApi(path, { method: "PATCH", body, next: "/classes" });
     setPending(false);
-    if (response.status === 401) {
-      goToLogin("/classes");
-    } else if (response.ok) {
+    if (response.ok) {
       onSaved();
     } else {
       setError(describeMarksError(response.status, response.error));
