@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { inlineButtonClass, PageState } from "@/components/ui";
+import type { Me } from "@/lib/api";
 import {
   canSeeFees,
   describeBalance,
@@ -20,6 +19,7 @@ import {
   type Statement,
   type StatementEntry,
 } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess, amountClass, tdClass, thClass } from "../../../fees";
 
@@ -41,28 +41,11 @@ function Content({ me, studentId }: { me: Me; studentId: string }) {
 }
 
 function StatementView({ studentId }: { studentId: string }) {
-  const [statement, setStatement] = useState<Statement | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<Statement>(`/school/fees/students/${studentId}/statement`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.status === 404) {
-        setNotFound(true);
-      } else if (response.ok) {
-        setStatement(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [studentId]);
+  const {
+    data: statement,
+    error,
+    notFound,
+  } = useApi<Statement>(`/school/fees/students/${studentId}/statement`, { notFound: true });
 
   if (notFound) {
     return (
@@ -79,7 +62,7 @@ function StatementView({ studentId }: { studentId: string }) {
     );
   }
   if (!statement) {
-    return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+    return <PageState error={error} />;
   }
 
   const { student, totals } = statement;

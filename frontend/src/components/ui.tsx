@@ -40,6 +40,12 @@ export function ErrorMessage({ message }: { message: string | null }) {
   );
 }
 
+// What a page shows until its data has arrived (see lib/use-api.ts): why
+// loading failed, or "Loading...".
+export function PageState({ error }: { error: string | null }) {
+  return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+}
+
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <div

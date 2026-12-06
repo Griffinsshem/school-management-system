@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { withReference, type Me } from "@/lib/api";
 import { describeMarksError, hasAnyMarksAccess } from "@/lib/assessments";
 import { reportCardsPath, type ClassReportCards } from "@/lib/report-cards";
+import { useApi } from "@/lib/use-api";
 
 import { ReportCardView } from "../report-card-view";
 import { CardsNotFound } from "../report-cards";
@@ -30,32 +30,10 @@ function Content({ me, classId }: { me: Me; classId: string }) {
 
 function AllCards({ classId }: { classId: string }) {
   const [term] = useTerm();
-  const [data, setData] = useState<ClassReportCards | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (term === null) {
-      return;
-    }
-    let cancelled = false;
-    const query = new URLSearchParams({ term: String(term) });
-    appApi<ClassReportCards>(`/school/classes/${classId}/report-cards?${query}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.status === 404) {
-        setNotFound(true);
-      } else if (response.ok) {
-        setData(response.data);
-      } else {
-        setError(response.status === 422 ? describeMarksError(422, response.error) : withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [classId, term]);
+  const { data, error, notFound } = useApi<ClassReportCards>(
+    term === null ? null : `/school/classes/${classId}/report-cards?${new URLSearchParams({ term: String(term) })}`,
+    { notFound: true, describeError: (status, e) => (status === 422 ? describeMarksError(422, e) : withReference(e)) },
+  );
 
   if (notFound) {
     return <CardsNotFound />;

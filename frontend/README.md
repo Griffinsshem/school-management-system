@@ -243,6 +243,17 @@ See `.env.example`. Never put secrets in variables starting with
   on, or to `next` when a request passes one (`appApi(path, { next })`).
   Only the login, invitation and password pages use `api`, because a 401
   there is an answer to show (a wrong password).
+- A page loads its data with `useApi(path, options)` from
+  `src/lib/use-api.ts`, and shows `<PageState error={error} />` (from
+  `src/components/ui.tsx`) until the data is there. The hook asks again when
+  `path` changes (pass `null` to wait), ignores answers the page no longer
+  wants, keeps the previous data while the next term or day loads, and
+  drops it if that request fails, so one term's data is never shown as
+  another's. Pass `notFound: true` to get a 404 as `notFound` (for a "not
+  found" page) and `describeError` to word failures; use `setData` with what
+  a save returned and `reload()` to ask again. Several pages still load by
+  hand (mostly those whose `error` is shared with saves); they move to the
+  hook as they are split up.
 - Next.js keeps recently visited pages hidden in the tab. Never leave a
   password in a form after it is used, and leave the logged-in area with a
   full page load (`goToLogin` in `src/lib/session.ts`), not client-side

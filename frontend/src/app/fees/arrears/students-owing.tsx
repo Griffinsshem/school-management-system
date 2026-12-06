@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { withReference, type Me } from "@/lib/api";
 import {
   arrearsPath,
   canSeeFees,
@@ -21,6 +21,7 @@ import {
   type StudentsOwing,
 } from "@/lib/fees";
 import { formatPhone, relationshipLabel, type Relationship } from "@/lib/guardians";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess, amountClass, tdClass, thClass } from "../fees";
 
@@ -86,29 +87,13 @@ function Content({ me, filters }: { me: Me; filters: Filters }) {
 }
 
 function OwingView({ filters, order }: { filters: Filters; order: Filters["order"] }) {
-  const [data, setData] = useState<StudentsOwing | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const query = apiQuery(filters);
-  const address = addressOf(filters);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<StudentsOwing>(query).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.ok) {
-        setData(response.data);
-      } else if (response.status === 422) {
-        setError(`${describeFeesError(response.status, response.error)} Clear the filters to see everyone owing.`);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [query, address]);
+  const { data, error } = useApi<StudentsOwing>(query, {
+    describeError: (status, e) =>
+      status === 422
+        ? `${describeFeesError(status, e)} Clear the filters to see everyone owing.`
+        : withReference(e),
+  });
 
   return (
     <div className="arrears-list">
