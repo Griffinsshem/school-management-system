@@ -12,6 +12,7 @@ import { classMarksPath, describeMarksError, hasAnyMarksAccess } from "@/lib/ass
 import { SCALE_NAMES, type TermResult } from "@/lib/grading";
 import { reportCardsPath } from "@/lib/report-cards";
 import { classResultsPath, type ClassResults, type Overall } from "@/lib/results";
+import { useApi } from "@/lib/use-api";
 
 // A class's term results (D6): each subject's result, the overall result
 // and, when the school shows them, class positions. For school
@@ -46,9 +47,10 @@ function Results({ classId }: { classId: string }) {
   const searchParams = useSearchParams();
   const asked = Number(searchParams.get("term"));
   const [term, setTerm] = useState<number | null>(asked >= 1 && asked <= 3 ? asked : null);
-  const [results, setResults] = useState<ClassResults | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data: results, error, notFound } = useApi<ClassResults>(
+    term === null ? null : `/school/classes/${classId}/results?${new URLSearchParams({ term: String(term) })}`,
+    { notFound: true, describeError: (status, e) => (status === 422 ? describeMarksError(422, e) : withReference(e)) },
+  );
 
   // Without a term in the address: today's term, else Term 1.
   useEffect(() => {
@@ -65,32 +67,6 @@ function Results({ classId }: { classId: string }) {
       cancelled = true;
     };
   }, [term]);
-
-  useEffect(() => {
-    if (term === null) {
-      return;
-    }
-    let cancelled = false;
-    appApi<ClassResults>(`/school/classes/${classId}/results?${new URLSearchParams({ term: String(term) })}`).then(
-      (response) => {
-        if (cancelled) {
-          return;
-        }
-        if (response.status === 404) {
-          setNotFound(true);
-        } else if (response.ok) {
-          setError(null);
-          setResults(response.data);
-        } else {
-          setResults(null);
-          setError(response.status === 422 ? describeMarksError(422, response.error) : withReference(response.error));
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [classId, term]);
 
   if (notFound) {
     return (

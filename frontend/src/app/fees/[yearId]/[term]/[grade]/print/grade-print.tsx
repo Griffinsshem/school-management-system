@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { inlineButtonClass, PageState } from "@/components/ui";
+import type { Me } from "@/lib/api";
 import { canSeeFees, gradeFeesPath, termLabel, type GradeBillsToPrint } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess } from "../../../../fees";
 import { PrintedBillView } from "../../../../printed-bill";
@@ -33,30 +33,10 @@ function Content({ me, yearId, term, grade }: { me: Me; yearId: string; term: nu
 }
 
 function GradePrintView({ yearId, term, grade }: { yearId: string; term: number; grade: string }) {
-  const [data, setData] = useState<GradeBillsToPrint | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<GradeBillsToPrint>(`/school/fees/years/${yearId}/terms/${term}/grades/${grade}/bills/print`).then(
-      (response) => {
-        if (cancelled) {
-          return;
-        }
-        if (response.status === 404) {
-          setNotFound(true);
-        } else if (response.ok) {
-          setData(response.data);
-        } else {
-          setError(withReference(response.error));
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [yearId, term, grade]);
+  const { data, error, notFound } = useApi<GradeBillsToPrint>(
+    `/school/fees/years/${yearId}/terms/${term}/grades/${grade}/bills/print`,
+    { notFound: true },
+  );
 
   if (notFound) {
     return (
@@ -73,7 +53,7 @@ function GradePrintView({ yearId, term, grade }: { yearId: string; term: number;
     );
   }
   if (!data) {
-    return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+    return <PageState error={error} />;
   }
 
   const label = termLabel(data.term, data.year);

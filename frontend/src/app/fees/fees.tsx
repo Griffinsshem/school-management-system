@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ErrorMessage, inputClass, labelClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { ErrorMessage, inputClass, labelClass, PageState } from "@/components/ui";
+import type { Me } from "@/lib/api";
 import type { AcademicYear, AcademicYearList } from "@/lib/academic-years";
 import {
   arrearsPath,
@@ -18,6 +17,7 @@ import {
   paymentsDayPath,
   type TermFees,
 } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 // School fees for one term (E1): every grade with classes that year, its
 // fee structure and how many of its students are billed.
@@ -55,25 +55,7 @@ function Content({ me }: { me: Me }) {
 function TermPicker() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [list, setList] = useState<AcademicYearList | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<AcademicYearList>("/school/academic-years").then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.ok) {
-        setList(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: list, error } = useApi<AcademicYearList>("/school/academic-years");
 
   if (!list) {
     return (
@@ -164,28 +146,10 @@ function TermPicker() {
 }
 
 function TermTable({ yearId, term }: { yearId: string; term: number }) {
-  const [data, setData] = useState<TermFees | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<TermFees>(`/school/fees/years/${yearId}/terms/${term}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.ok) {
-        setData(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [yearId, term]);
+  const { data, error } = useApi<TermFees>(`/school/fees/years/${yearId}/terms/${term}`);
 
   if (!data) {
-    return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+    return <PageState error={error} />;
   }
   if (data.grades.length === 0) {
     return (

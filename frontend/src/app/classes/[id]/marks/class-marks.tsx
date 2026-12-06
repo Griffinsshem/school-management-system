@@ -18,6 +18,7 @@ import {
 } from "@/lib/assessments";
 import { SCALE_NAMES, type TermResult } from "@/lib/grading";
 import { classResultsPath } from "@/lib/results";
+import { useApi } from "@/lib/use-api";
 
 // A class's marks for one term, every subject (D4): for school
 // administrators, principals and the class teacher.
@@ -51,9 +52,10 @@ function Overview({ classId }: { classId: string }) {
   const searchParams = useSearchParams();
   const asked = Number(searchParams.get("term"));
   const [term, setTerm] = useState<number | null>(asked >= 1 && asked <= 3 ? asked : null);
-  const [marks, setMarks] = useState<ClassMarks | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data: marks, error, notFound } = useApi<ClassMarks>(
+    term === null ? null : `/school/classes/${classId}/marks?${new URLSearchParams({ term: String(term) })}`,
+    { notFound: true, describeError: (status, e) => (status === 422 ? describeMarksError(422, e) : withReference(e)) },
+  );
 
   // Without a term in the address: today's term, else Term 1.
   useEffect(() => {
@@ -70,32 +72,6 @@ function Overview({ classId }: { classId: string }) {
       cancelled = true;
     };
   }, [term]);
-
-  useEffect(() => {
-    if (term === null) {
-      return;
-    }
-    let cancelled = false;
-    appApi<ClassMarks>(`/school/classes/${classId}/marks?${new URLSearchParams({ term: String(term) })}`).then(
-      (response) => {
-        if (cancelled) {
-          return;
-        }
-        if (response.status === 404) {
-          setNotFound(true);
-        } else if (response.ok) {
-          setError(null);
-          setMarks(response.data);
-        } else {
-          setMarks(null);
-          setError(response.status === 422 ? describeMarksError(422, response.error) : withReference(response.error));
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [classId, term]);
 
   if (notFound) {
     return (

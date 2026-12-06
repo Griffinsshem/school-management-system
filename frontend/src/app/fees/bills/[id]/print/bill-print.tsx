@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { inlineButtonClass, PageState } from "@/components/ui";
+import type { Me } from "@/lib/api";
 import { billPath, canSeeFees, type Bill } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess } from "../../../fees";
 import { PrintedBillView } from "../../../printed-bill";
@@ -29,28 +29,7 @@ function Content({ me, billId }: { me: Me; billId: string }) {
 }
 
 function BillPrintView({ billId }: { billId: string }) {
-  const [bill, setBill] = useState<Bill | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<Bill>(`/school/fees/bills/${billId}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.status === 404) {
-        setNotFound(true);
-      } else if (response.ok) {
-        setBill(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [billId]);
+  const { data: bill, error, notFound } = useApi<Bill>(`/school/fees/bills/${billId}`, { notFound: true });
 
   if (notFound) {
     return (
@@ -67,7 +46,7 @@ function BillPrintView({ billId }: { billId: string }) {
     );
   }
   if (!bill) {
-    return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+    return <PageState error={error} />;
   }
 
   return (

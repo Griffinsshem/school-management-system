@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inputClass, labelClass, secondaryButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import type { Me } from "@/lib/api";
 import { formatDay, isDate, kenyaToday } from "@/lib/attendance";
 import {
   billPath,
@@ -19,6 +19,7 @@ import {
   receiptPath,
   type DayPayments,
 } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess, amountClass, tdClass, thClass } from "../fees";
 
@@ -43,26 +44,8 @@ function Content({ me, date }: { me: Me; date: string }) {
 function DayView({ date }: { date: string }) {
   const router = useRouter();
   const today = kenyaToday();
-  const [day, setDay] = useState<DayPayments | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: day, error } = useApi<DayPayments>(`/school/fees/payments?${new URLSearchParams({ date })}`);
   const [dayText, setDayText] = useState(date);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<DayPayments>(`/school/fees/payments?${new URLSearchParams({ date })}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.ok) {
-        setDay(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [date, today]);
 
   function showDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { inlineButtonClass, PageState } from "@/components/ui";
+import type { Me } from "@/lib/api";
 import {
   billPath,
   canSeeFees,
@@ -18,6 +17,7 @@ import {
   methodLabel,
   type Receipt,
 } from "@/lib/fees";
+import { useApi } from "@/lib/use-api";
 
 import { NoFeesAccess } from "../../fees";
 
@@ -39,28 +39,9 @@ function Content({ me, paymentId }: { me: Me; paymentId: string }) {
 }
 
 function ReceiptView({ paymentId }: { paymentId: string }) {
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    appApi<Receipt>(`/school/fees/payments/${paymentId}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.status === 404) {
-        setNotFound(true);
-      } else if (response.ok) {
-        setReceipt(response.data);
-      } else {
-        setError(withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [paymentId]);
+  const { data: receipt, error, notFound } = useApi<Receipt>(`/school/fees/payments/${paymentId}`, {
+    notFound: true,
+  });
 
   if (notFound) {
     return (
@@ -77,7 +58,7 @@ function ReceiptView({ paymentId }: { paymentId: string }) {
     );
   }
   if (!receipt) {
-    return error ? <ErrorMessage message={error} /> : <p className="text-muted">Loading...</p>;
+    return <PageState error={error} />;
   }
 
   const { payment, bill } = receipt;

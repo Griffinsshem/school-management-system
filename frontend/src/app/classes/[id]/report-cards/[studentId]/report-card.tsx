@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { ErrorMessage, inlineButtonClass } from "@/components/ui";
-import { appApi, withReference, type Me } from "@/lib/api";
+import { withReference, type Me } from "@/lib/api";
 import { describeMarksError, hasAnyMarksAccess } from "@/lib/assessments";
 import { reportCardsPath, type OneReportCard } from "@/lib/report-cards";
+import { useApi } from "@/lib/use-api";
 
 import { ReportCardView } from "../report-card-view";
 import { CardsNotFound } from "../report-cards";
@@ -35,32 +35,12 @@ function Content({ me, classId, studentId }: { me: Me; classId: string; studentI
 
 function Card({ classId, studentId }: { classId: string; studentId: string }) {
   const [term] = useTerm();
-  const [data, setData] = useState<OneReportCard | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (term === null) {
-      return;
-    }
-    let cancelled = false;
-    const query = new URLSearchParams({ term: String(term) });
-    appApi<OneReportCard>(`/school/classes/${classId}/report-cards/${studentId}?${query}`).then((response) => {
-      if (cancelled) {
-        return;
-      }
-      if (response.status === 404) {
-        setNotFound(true);
-      } else if (response.ok) {
-        setData(response.data);
-      } else {
-        setError(response.status === 422 ? describeMarksError(422, response.error) : withReference(response.error));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [classId, studentId, term]);
+  const { data, error, notFound } = useApi<OneReportCard>(
+    term === null
+      ? null
+      : `/school/classes/${classId}/report-cards/${studentId}?${new URLSearchParams({ term: String(term) })}`,
+    { notFound: true, describeError: (status, e) => (status === 422 ? describeMarksError(422, e) : withReference(e)) },
+  );
 
   if (notFound) {
     return <CardsNotFound single />;
